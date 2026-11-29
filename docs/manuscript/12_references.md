@@ -152,7 +152,7 @@
 
 ## Repository and Code References
 
-**[58]** Friedman, D. A. (2024). Markdown Decision Process (MDP) Framework. GitHub repository: https://github.com/docxology/markdown_decision_process
+**[58]** Friedman, D. A. (2024). Markdown Decision Process (MDP) Framework. [GitHub repository](https://github.com/docxology/markdown_decision_process).
 
 **[59]** Pandoc Contributors. (2023). Pandoc - Universal document converter. https://pandoc.org/
 
