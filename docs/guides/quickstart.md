@@ -1,6 +1,8 @@
 # Quick start
 
-Install the repository with Python 3.11 or later. The checked-in `.python-version` selects the version used by CI.
+The project supports Python 3.11 and later. The `.python-version` pin selects
+Python 3.15 for `uv sync` by default and for the documentation workflow. The
+test workflow declares a Python 3.11 and 3.15 matrix.
 
 ```bash
 git clone https://github.com/docxology/markdown_decision_process.git
