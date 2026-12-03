@@ -1,5 +1,11 @@
 # Documentation collaboration
 
-Start with the [documentation index](index.md). Put maintained user and technical guidance under this directory and add a link when introducing a guide. Keep examples consistent with the installed API and validate local links. The Sphinx builder reads the API directives in `reference/` and writes the site to `_build/`.
+Use the local guide for the part of the documentation you are editing.
 
-See [local build instructions](PUBLISHING.md) for the site and [manuscript verification](manuscript-build.md) for the corrected draft. Manuscript claim and evidence guidance is in [manuscript/AGENTS.md](manuscript/AGENTS.md).
+- [Getting started and user guides](guides/AGENTS.md)
+- [Runnable Python examples](examples/AGENTS.md)
+- [Hand-written API guides](api/AGENTS.md) and [Sphinx API directives](reference/AGENTS.md)
+- [Implementation notes](technical/AGENTS.md)
+- [Manuscript sources](manuscript/AGENTS.md) and [local LaTeX template](render-assets/AGENTS.md)
+
+Add new pages to their directory guide and check the links from the [documentation index](index.md). For site changes, run the [local Sphinx build](PUBLISHING.md#local-build) and inspect the generated navigation in `_build/html/`. For the corrected draft, see [manuscript verification](manuscript-build.md).

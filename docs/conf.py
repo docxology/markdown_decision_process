@@ -28,7 +28,17 @@ extensions = [
 root_doc = 'index'
 
 # List of patterns to exclude from source
-exclude_patterns = ['_build', 'archive', 'manuscript', 'render-assets', 'AGENTS.md', 'README.md', 'Thumbs.db', '.DS_Store']
+exclude_patterns = [
+    '_build',
+    'archive',
+    'manuscript',
+    'render-assets',
+    'AGENTS.md',
+    '**/AGENTS.md',
+    'README.md',
+    'Thumbs.db',
+    '.DS_Store',
+]
 
 # The theme to use for HTML and HTML Help pages
 html_theme = 'sphinx_rtd_theme'
@@ -58,4 +68,4 @@ myst_enable_extensions = [
 ]
 
 # Setup for versioned docs
-version = release 
+version = release

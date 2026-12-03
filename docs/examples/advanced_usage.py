@@ -5,12 +5,20 @@ Advanced usage examples for the Markdown Decision Process framework.
 This script demonstrates sophisticated applications and custom configurations.
 """
 
-import tempfile
+from collections import Counter
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from mdp import (
-    Document, StateSpace, MarkChain, PolicyOptimizer,
-    MarkdownAgent, BeliefUpdater, TransformationPipeline,
-    HeadingLevelTransformation, ListFormatTransformation
+    BeliefUpdater,
+    Document,
+    HeadingLevelTransformation,
+    ListFormatTransformation,
+    MarkChain,
+    MarkdownAgent,
+    PolicyOptimizer,
+    StateSpace,
+    TransformationPipeline,
 )
 
 
@@ -54,64 +62,20 @@ Always follow these guidelines when using the system.
     doc = Document(content=content)
     state_space = StateSpace(doc)
 
-    # Custom reward functions
-    def structure_reward(element):
-        """Reward good document structure."""
-        if element['type'] == 'header':
-            # Higher reward for appropriate header levels
-            level = element.get('level', 1)
-            return 2.0 / level
-        elif element['type'] == 'list':
-            # Reward lists with good item counts
-            item_count = element.get('item_count', 0)
-            if 2 <= item_count <= 8:
-                return 1.5
-            return 0.5
-        elif element['type'] == 'code':
-            # Reward code blocks with language specification
-            return 2.0 if element.get('language') else 1.0
+    def structure_reward(state):
+        return 1.0 if state["type"] in {"header", "list"} else 0.0
+
+    def short_paragraph_reward(state):
+        if state["type"] == "paragraph" and len(state["content"].split()) <= 20:
+            return 1.0
         return 0.0
 
-    def quality_reward(element):
-        """Reward high-quality content indicators."""
-        if element['type'] == 'paragraph':
-            content = element['content']
-            word_count = len(content.split())
-
-            # Reward appropriate length
-            if 30 <= word_count <= 100:
-                return 1.0
-
-            # Penalize extremes
-            if word_count > 150 or word_count < 15:
-                return -0.5
-
-        return 0.0
-
-    def combined_reward(element):
-        """Combine multiple reward aspects."""
-        return structure_reward(element) + quality_reward(element)
-
-    # Test different optimizers
-    optimizers = {
-        'structure': PolicyOptimizer(state_space=state_space),
-        'quality': PolicyOptimizer(state_space=state_space),
-        'combined': PolicyOptimizer(state_space=state_space)
-    }
-
-    optimizers['structure'].set_reward_function(structure_reward)
-    optimizers['quality'].set_reward_function(quality_reward)
-    optimizers['combined'].set_reward_function(combined_reward)
-
-    # Optimize and compare
-    results = {}
-    for name, optimizer in optimizers.items():
-        result = optimizer.optimize(doc)
-        results[name] = result['final_reward']
-        print(f"{name.capitalize()} reward: {result['final_reward']}")
-
-    best_approach = max(results, key=results.get)
-    print(f"Best approach: {best_approach}")
+    optimizer = PolicyOptimizer(state_space=state_space)
+    first_state = next(iter(state_space.graph))
+    for reward in (structure_reward, short_paragraph_reward):
+        optimizer.set_reward_function(reward)
+        values = optimizer.value_iteration()
+        print(f"{reward.__name__}: value of {first_state} is {values[first_state]:.2f}")
 
 
 def transformation_pipeline():
@@ -141,25 +105,20 @@ More content here.
         ListFormatTransformation("ordered")      # Convert to ordered lists
     ])
 
-    # Apply transformations
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as tmp:
-        tmp_path = tmp.name
-
-    try:
-        pipeline.apply(doc, tmp_path)
-        transformed_doc = Document(file_path=tmp_path)
+    with TemporaryDirectory() as directory:
+        output_path = Path(directory) / "transformed.md"
+        pipeline.apply(doc, output_path)
+        transformed_doc = Document(file_path=output_path)
 
         print("Original content:")
         print(content)
         print("\nTransformed content:")
         print(transformed_doc.content)
-    finally:
-        Path(tmp_path).unlink()
 
 
-def belief_based_optimization():
-    """Demonstrate belief-updater guided optimization."""
-    print("\n=== Belief-Based Optimization ===")
+def belief_based_state_values():
+    """Demonstrate how observations can inform a graph reward."""
+    print("\n=== Belief-Based State Values ===")
 
     content = """# User Guide
 
@@ -182,17 +141,12 @@ If you encounter issues, check the logs.
         "instruction", "reference", "example", "troubleshooting"
     ])
 
-    # Simulate reading through document
-    structure = doc.get_structure()
-
-    for element in structure:
-        if element['type'] == 'header':
-            # Headers provide context clues
-            title = element['content'].lower()
-            if 'guide' in title or 'getting started' in title:
-                updater.update_from_observation({"instruction": 0.8, "reference": 0.2})
-            elif 'troubleshoot' in title:
-                updater.update_from_observation({"troubleshooting": 0.7, "reference": 0.3})
+    for heading in doc.get_headings():
+        title = heading["text"].lower()
+        if "guide" in title or "getting started" in title:
+            updater.update_from_observation({"instruction": 0.8, "reference": 0.2})
+        elif "troubleshoot" in title:
+            updater.update_from_observation({"troubleshooting": 0.7, "reference": 0.3})
 
     beliefs = updater.get_all_beliefs()
     print(f"Document beliefs: {beliefs}")
@@ -211,8 +165,7 @@ If you encounter issues, check the logs.
     optimizer = PolicyOptimizer(state_space=state_space)
     optimizer.set_reward_function(contextual_reward)
 
-    result = optimizer.optimize(doc)
-    print(f"Contextual optimization reward: {result['final_reward']}")
+    print(f"State values under the contextual reward: {optimizer.value_iteration()}")
 
 
 def agent_training_and_generation():
@@ -255,36 +208,23 @@ Handle errors appropriately in your code.
 
     agent = MarkdownAgent()
 
-    # Train agent
-    with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as tmp:
-        tmp.write(corpus)
-        corpus_path = tmp.name
-
-    try:
-        training_stats = agent.train(corpus_path, iterations=20)
+    with TemporaryDirectory() as directory:
+        corpus_path = Path(directory) / "corpus.md"
+        corpus_path.write_text(corpus, encoding="utf-8")
+        training_stats = agent.train(str(corpus_path), iterations=20)
         print(f"Agent trained: {training_stats}")
-    finally:
-        Path(corpus_path).unlink()
+        optimized = agent.optimize(str(corpus_path))
+        print(f"Optimized content length: {len(optimized)}")
 
-    # Autonomous operation
-    objectives = ["optimize", "extend", "summarize"]
-
-    for objective in objectives:
-        print(f"\n--- {objective.capitalize()} ---")
-
-        if objective == "extend":
-            # Extend with generated content
-            result = agent.interact("# New API Endpoint", objective=objective)
-        else:
-            result = agent.interact(corpus, objective=objective)
-
-        print(f"Actions taken: {len(result['actions_taken'])}")
-        print(f"Content length: {len(result['modified_content'])}")
+    extended = agent.interact("# New API Endpoint", objective="extend")
+    print(f"Extended content length: {len(extended['modified_content'])}")
+    summary = agent.interact(corpus, objective="summarize")
+    print(summary["modified_content"])
 
 
-def performance_comparison():
-    """Compare different MDP approaches."""
-    print("\n=== Performance Comparison ===")
+def graph_policy_analysis():
+    """Compute state values, policy probabilities, and transition values."""
+    print("\n=== Graph Policy Analysis ===")
 
     # Test document
     test_content = """# Performance Test
@@ -307,28 +247,13 @@ def test_function():
     doc = Document(content=test_content)
     state_space = StateSpace(doc)
 
-    # Different optimization strategies
-    strategies = {
-        'structure_focused': lambda e: 2.0 if e['type'] == 'header' else 0.5,
-        'content_focused': lambda e: 1.0 if e['type'] == 'paragraph' else 0.2,
-        'balanced': lambda e: 1.0  # Simple baseline
-    }
-
-    results = {}
-
-    for name, reward_fn in strategies.items():
-        optimizer = PolicyOptimizer(state_space=state_space)
-        optimizer.set_reward_function(reward_fn)
-
-        result = optimizer.optimize(doc)
-        results[name] = result['final_reward']
-
-    print("Strategy comparison:")
-    for strategy, reward in results.items():
-        print(f"  {strategy}: {reward}")
-
-    best_strategy = max(results, key=results.get)
-    print(f"Best performing strategy: {best_strategy}")
+    optimizer = PolicyOptimizer(state_space=state_space)
+    values = optimizer.value_iteration()
+    policy = optimizer.policy_improvement()
+    transition_values = optimizer.q_learning(episodes=20, max_steps=10)
+    print(f"Computed values and policy for {len(values)} states")
+    print(f"Policy for the first state: {policy[next(iter(values))]}")
+    print(f"Q-learning visited {len(transition_values)} transitions")
 
 
 def multi_document_processing():
@@ -342,24 +267,18 @@ def multi_document_processing():
         "# Document 3\n\nContent of document 3."
     ]
 
-    # Build shared state space
     state_space = StateSpace()
+    chain = MarkChain()
 
     for content in documents:
-        doc = Document(content=content)
-        state_space.analyze(doc.file_path if hasattr(doc, 'file_path') and doc.file_path else None)
+        state_space.parse_markdown(content)
+        chain.train(content)
 
     print(f"Shared state space: {len(state_space.graph.nodes)} nodes")
 
-    # Train shared generation model
-    chain = MarkChain()
-    combined_content = "\n\n".join(documents)
-    chain.train(combined_content)
-
-    # Generate consistent content across documents
-    for i, doc_content in enumerate(documents, 1):
-        extended = chain.generate(f"# Document {i} Extension", length=100)
-        print(f"\nDocument {i} extension length: {len(extended)}")
+    for number in range(1, len(documents) + 1):
+        sample = chain.sample(length=2, start_state=f"# Document {number}")
+        print(f"\n{sample}")
 
 
 def custom_state_analysis():
@@ -401,115 +320,45 @@ This concludes our research.
     doc = Document(content=content)
     state_space = StateSpace(doc)
 
-    # Custom analysis functions
-    def get_section_depths():
-        """Get depth of each section."""
-        depths = {}
-        for node_id in state_space.graph.nodes:
-            metadata = state_space.get_state_metadata(node_id)
-            if metadata['type'] == 'header':
-                depths[node_id] = metadata.get('level', 1)
-        return depths
+    heading_depths = Counter()
+    state_counts = Counter()
+    for node_id in state_space.graph:
+        features = state_space.get_features(node_id)
+        state_counts[features["type"]] += 1
+        if features["type"] == "header":
+            heading_depths[features["level"]] += 1
 
-    def get_content_richness():
-        """Calculate content richness by type."""
-        richness = {}
-        for node_id in state_space.graph.nodes:
-            metadata = state_space.get_state_metadata(node_id)
-            elem_type = metadata['type']
-
-            if elem_type not in richness:
-                richness[elem_type] = 0
-
-            # Simple richness metric
-            if elem_type == 'paragraph':
-                word_count = len(metadata.get('content', '').split())
-                richness[elem_type] += min(word_count / 100, 1.0)  # Normalize
-            elif elem_type == 'code':
-                richness[elem_type] += 1.0  # Code blocks add richness
-            elif elem_type == 'list':
-                item_count = metadata.get('item_count', 0)
-                richness[elem_type] += min(item_count / 5, 1.0)  # Normalize
-
-        return richness
-
-    depths = get_section_depths()
-    richness = get_content_richness()
-
-    print(f"Section depths: {depths}")
-    print(f"Content richness: {richness}")
-
-    # Use in optimization
-    def richness_reward(element):
-        elem_type = element['type']
-        base_reward = richness.get(elem_type, 0.5)
-
-        # Boost reward for rich content types
-        if elem_type in ['code', 'list']:
-            return base_reward * 1.5
-        return base_reward
-
-    optimizer = PolicyOptimizer(state_space=state_space)
-    optimizer.set_reward_function(richness_reward)
-
-    result = optimizer.optimize(doc)
-    print(f"Richness-optimized reward: {result['final_reward']}")
+    print(f"Headings by level: {dict(heading_depths)}")
+    print(f"State counts: {dict(state_counts)}")
 
 
-def error_handling_and_recovery():
-    """Demonstrate robust error handling."""
-    print("\n=== Error Handling and Recovery ===")
+def edge_cases():
+    """Show how the parser handles empty and partial Markdown."""
+    print("\n=== Empty and Partial Markdown ===")
 
     # Test with various edge cases
     test_cases = [
         ("Empty document", ""),
         ("Single header", "# Header"),
-        ("Malformed content", "# Header\n\n[unclosed link"),
-        ("Very long content", "# Doc\n\n" + "Word " * 1000),
+        ("Unclosed link", "# Header\n\n[unclosed link"),
+        ("Long paragraph", "# Doc\n\n" + "Word " * 1000),
     ]
 
     for name, content in test_cases:
-        print(f"\nTesting: {name}")
-
-        try:
-            if content.strip():  # Skip truly empty content
-                doc = Document(content=content)
-                state_space = StateSpace(doc)
-
-                # Try basic operations
-                structure = doc.get_structure()
-                print(f"  ✓ Parsed {len(structure)} elements")
-
-                if len(state_space.graph.nodes) > 0:
-                    print(f"  ✓ Built state space with {len(state_space.graph.nodes)} nodes")
-
-                    # Try optimization
-                    optimizer = PolicyOptimizer(state_space=state_space)
-                    def simple_reward(e):
-                        return 0.5  # Neutral reward
-
-                    optimizer.set_reward_function(simple_reward)
-                    result = optimizer.optimize(doc)
-                    print(f"  ✓ Optimized successfully (reward: {result['final_reward']})")
-                else:
-                    print("  ⚠ No states found (expected for simple documents)"
-            else:
-                print("  ⚠ Empty content (expected)")
-
-        except Exception as e:
-            print(f"  ✗ Error: {type(e).__name__}: {e}")
+        state_space = StateSpace(Document(content=content))
+        print(f"{name}: {state_space.graph.number_of_nodes()} states")
 
 
 def main():
     """Run all advanced examples."""
     custom_reward_functions()
     transformation_pipeline()
-    belief_based_optimization()
+    belief_based_state_values()
     agent_training_and_generation()
-    performance_comparison()
+    graph_policy_analysis()
     multi_document_processing()
     custom_state_analysis()
-    error_handling_and_recovery()
+    edge_cases()
 
 
 if __name__ == "__main__":
