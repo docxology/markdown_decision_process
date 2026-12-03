@@ -2,7 +2,9 @@
 
 Markdown Decision Process is a Python prototype for parsing Markdown, analyzing document graphs, sampling Markov transitions, and applying configurable transformations and reward functions. Belief updates provide heuristic semantic labels. The corrected research draft preserves the implementation’s evidence and proposes a separate empirical evaluation.
 
-- [Quick start](guides/quickstart.md), [user guide](guides/user_guide.md), [API reference](API_COMPLETE.md), and [technical notes](technical/README.md)
+- [User guides](guides/README.md) and [runnable examples](examples/README.md)
+- [API overview](API_COMPLETE.md), [API module guides](api/README.md), and [API from the source](reference/README.md)
+- [Technical notes](technical/README.md)
 - [Manuscript, fixture, and render commands](manuscript-build.md)
 - [Contributing](CONTRIBUTING.md), [development](DEVELOPMENT_PROCESS.md), and [publishing](PUBLISHING.md)
 
@@ -11,8 +13,8 @@ Markdown Decision Process is a Python prototype for parsing Markdown, analyzing 
 :maxdepth: 2
 :caption: Using the library
 
-guides/quickstart
-guides/user_guide
+guides/README
+examples/README
 API_COMPLETE
 technical/README
 manuscript-build
@@ -35,11 +37,7 @@ PUBLISHING
 :maxdepth: 1
 :caption: Module guides
 
-api/document
-api/markchain
-api/state_space
-api/policy_optimizer
-api/markdown_agent
+api/README
 ```
 
 ```{toctree}
@@ -47,5 +45,5 @@ api/markdown_agent
 :maxdepth: 1
 :caption: API from the source
 
-reference/mdp
+reference/README
 ```
