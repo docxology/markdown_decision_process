@@ -5,6 +5,8 @@ MDP
 Core Module
 ===========
 
+Follow the submodule pages for links to the highlighted Python implementation.
+
 .. automodule:: mdp
    :members:
    :undoc-members:
@@ -22,6 +24,8 @@ Submodules
    policy_optimizer
    transformations
    belief_updater
+   quality
    visualization
+   animations
    pandoc
-   markdown_agent 
+   markdown_agent
