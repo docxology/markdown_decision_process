@@ -24,6 +24,9 @@ extensions = [
     'myst_parser',
 ]
 
+# Link highlighted source back to the API page for its defining module.
+viewcode_follow_imported_members = False
+
 # Add any paths that contain templates here
 root_doc = 'index'
 
