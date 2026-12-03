@@ -24,7 +24,7 @@ Use [transformations](../technical/transformations.md) for known edits such as c
 
 `PolicyOptimizer(state_space, max_iterations=...)` exposes state-graph algorithms, including value iteration and Q-learning. Its separate `optimize(document, output_path=...)` routine searches over structural edits using internal scoring heuristics. It returns a dictionary with `optimized_content`, `final_reward`, `iterations`, and `reward_history`. See the [optimization notes](../technical/policy_optimization.md) for the distinction between graph rewards and edit scores.
 
-`BeliefUpdater().analyze_document(state_space)` returns heuristic semantic-class scores. These scores use features from the current document. The [evaluation protocol](../manuscript-build.md) identifies what would be required to validate them against observations.
+`BeliefUpdater().analyze_document(state_space)` returns heuristic document scores such as readability and consistency. Use `update_from_observation()` for class-keyed observations and `get_most_likely_semantics()` for the highest-scoring class. The [evaluation protocol](../manuscript-build.md) identifies the evidence needed to validate these scores against observations.
 
 ## Optional export and plots
 
