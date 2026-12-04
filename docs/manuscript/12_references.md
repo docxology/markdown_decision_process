@@ -154,13 +154,13 @@
 
 **[58]** Friedman, D. A. (2024). Markdown Decision Process (MDP) Framework. [GitHub repository](https://github.com/docxology/markdown_decision_process).
 
-**[59]** Pandoc Contributors. (2023). Pandoc - Universal document converter. https://pandoc.org/
+**[59]** Pandoc Contributors. (2023). [Pandoc - Universal document converter](https://pandoc.org/).
 
-**[60]** NetworkX Developers. (2023). NetworkX: Network Analysis in Python. https://networkx.org/
+**[60]** NetworkX Developers. (2023). [NetworkX: Network Analysis in Python](https://networkx.org/).
 
-**[61]** The Matplotlib Development Team. (2023). Matplotlib: Python plotting. https://matplotlib.org/
+**[61]** The Matplotlib Development Team. (2023). [Matplotlib: Python plotting](https://matplotlib.org/).
 
-**[62]** Python Software Foundation. (2023). Python Package Index (PyPI). https://pypi.org/
+**[62]** Python Software Foundation. (2023). [Python Package Index (PyPI)](https://pypi.org/).
 
 ## Additional Resources
 
