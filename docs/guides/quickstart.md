@@ -1,8 +1,8 @@
 # Quick start
 
 The project supports Python 3.11 and later. The `.python-version` pin selects
-Python 3.15 for `uv sync` by default and for the documentation workflow. The
-test workflow declares a Python 3.11 and 3.15 matrix.
+CPython 3.15.2 for local `uv sync`, the documentation workflow, and the
+security scan. The compatibility test matrix uses Python 3.11 and 3.15.
 
 ```bash
 git clone https://github.com/docxology/markdown_decision_process.git

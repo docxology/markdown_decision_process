@@ -134,8 +134,9 @@ Here's an example of how the variable-order Markov models feature was implemente
 ### Offline validation inputs
 
 Use a frozen `uv.lock` environment and record the actual interpreter, dependency
-inventory, native tools, command and source revision. The project pin remains
-Python 3.15; Python 3.11 is also supported by `requires-python`. The locked
+inventory, native tools, command and source revision. The project pin selects
+CPython 3.15.2. Package metadata and the compatibility matrix retain
+Python 3.11 support. The locked
 WordCloud 1.9.6 release has no CPython 3.15 wheel for macOS arm64, so a binary-only
 3.15 bootstrap cannot be reported as a full-suite pass. Record a supported
 interpreter explicitly rather than silently changing the pin.
