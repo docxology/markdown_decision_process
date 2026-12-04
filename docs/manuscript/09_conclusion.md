@@ -6,4 +6,4 @@ No claim of comparative quality, calibrated uncertainty, human-study benefit, pr
 
 ## Correspondence
 
-Daniel Ari Friedman, Active Inference Institute. Repository: https://github.com/docxology/markdown_decision_process . The existing DOI identifies the earlier publication; this source revision has no separately asserted version DOI.
+Daniel Ari Friedman, Active Inference Institute. [Markdown Decision Process repository](https://github.com/docxology/markdown_decision_process). The existing DOI identifies the earlier publication; this source revision has no separately asserted version DOI.
