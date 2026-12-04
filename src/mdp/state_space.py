@@ -5,7 +5,6 @@ StateSpace: Graph-based analysis of markdown document structure.
 import re
 import json
 import networkx as nx
-import matplotlib.pyplot as plt
 from typing import Dict, Iterator, List, Tuple, Optional, Set, Any, Union
 from pathlib import Path
 from collections import Counter, defaultdict
@@ -125,6 +124,8 @@ class StateSpace:
         if not self.graph.nodes():
             return
             
+        import matplotlib.pyplot as plt
+
         plt.figure(figsize=(12, 8))
         pos = nx.spring_layout(self.graph)
         

@@ -3,6 +3,9 @@ Markdown Decision Process (MDP): A framework for analyzing, generating, and opti
 Markdown documents through the lens of decision theory and probabilistic modeling.
 """
 
+from importlib import import_module as _import_module
+from typing import TYPE_CHECKING as _TYPE_CHECKING
+
 __version__ = "0.3.0"
 
 from .markchain import MarkChain
@@ -25,13 +28,6 @@ from .transformations import (
     normalize_headings,
     change_heading_level
 )
-from .visualization import (
-    plot_document_metrics,
-    plot_transitions,
-    plot_document_structure,
-    plot_readability_comparison,
-    plot_filtered_state_space
-)
 from .pandoc import (
     PandocConverter,
     check_pandoc_installed,
@@ -44,13 +40,37 @@ from .pandoc import (
     PandocNotFoundError
 )
 from .quality import DocumentQuality
-from .animations import (
-    DocumentEvolutionAnimator,
-    StateSpaceEvolutionAnimator,
-    MarkChainGenerationAnimator,
-    BeliefStateAnimator,
-    create_comprehensive_animation
-)
+
+if _TYPE_CHECKING:
+    from .visualization import (
+        plot_document_metrics,
+        plot_transitions,
+        plot_document_structure,
+        plot_readability_comparison,
+        plot_filtered_state_space
+    )
+    from .animations import (
+        DocumentEvolutionAnimator,
+        StateSpaceEvolutionAnimator,
+        MarkChainGenerationAnimator,
+        BeliefStateAnimator,
+        create_comprehensive_animation
+    )
+
+_LAZY_EXPORTS = {
+    "visualization": ".visualization",
+    "animations": ".animations",
+    "plot_document_metrics": ".visualization",
+    "plot_transitions": ".visualization",
+    "plot_document_structure": ".visualization",
+    "plot_readability_comparison": ".visualization",
+    "plot_filtered_state_space": ".visualization",
+    "DocumentEvolutionAnimator": ".animations",
+    "StateSpaceEvolutionAnimator": ".animations",
+    "MarkChainGenerationAnimator": ".animations",
+    "BeliefStateAnimator": ".animations",
+    "create_comprehensive_animation": ".animations",
+}
 
 __all__ = [
     "MarkChain",
@@ -92,3 +112,19 @@ __all__ = [
     "BeliefStateAnimator",
     "create_comprehensive_animation"
 ]
+
+
+def __getattr__(name: str):
+    """Load plotting and animation exports only when requested."""
+    try:
+        module = _LAZY_EXPORTS[name]
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+    imported = _import_module(module, __name__)
+    value = imported if name == module[1:] else getattr(imported, name)
+    globals()[name] = value
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | _LAZY_EXPORTS.keys())
