@@ -1,10 +1,11 @@
 # StateSpace API Reference
 
 `StateSpace` represents nonempty Markdown lines as nodes in a directed graph.
-Its edges follow the order of the lines within each document. Each node stores
-its type, stripped content, and zero-based source line number. Fenced code
-delimiters and the lines between them have type `code`, so a comment or list
-marker inside a fence does not create a document heading or list state.
+Edges follow the retained lines in each input. The node's `content` removes
+leading and trailing whitespace but keeps Markdown markers such as `##`.
+`line` is the original zero-based line number within that input. Blank and
+whitespace-only lines produce no state, including inside code fences.
+Recognized fence delimiters and their nonblank contents have type `code`.
 
 ## Construct a state space
 
@@ -29,13 +30,19 @@ assert space.get_state("header_2") == {
 
 ## Inspect states and transitions
 
-`get_state(state_id)` returns the state record or `None`. The numeric suffix is
-a counter across all state types. `get_features(state_id)` returns the type,
-incoming and outgoing edge counts, and the fields available for the state
-type, such as heading level or code language. `get_successor_states(state_id)`
-returns the IDs connected by outgoing edges. Use
-`calculate_transition_probabilities()` to normalize outgoing transition
-counts per source state.
+`get_state(state_id)` returns a parsed state's `type`, `content`, and `line`
+record, or `None` for an unknown ID. For parsed input, the ID is
+`<type>_<counter>`. The counter starts at zero and advances across state
+types and successive parses. Each new parse starts a separate edge
+sequence.
+
+`get_features(state_id)` returns `type`, `indegree`, and `outdegree`.
+Header states add `level`. Code states add `language`, taken from a
+backtick-prefixed state line with a language suffix and otherwise `plain`.
+`get_successor_states(state_id)` returns the outgoing target IDs, or an
+empty list when there are none. `calculate_transition_probabilities()`
+returns `{source_id: {target_id: probability}}` for sources with positive
+outgoing totals and updates the corresponding graph edge weights.
 
 ```python
 from mdp import Document, StateSpace
@@ -47,9 +54,10 @@ assert space.calculate_transition_probabilities()["header_0"]["paragraph_1"] == 
 ```
 
 `extract_structure()` returns an ordered list of dictionaries with `type`,
-`content`, and `state`. Header entries also include `level` and `header`.
-`extract_structure(content)` analyzes the supplied text in an independent
-state space.
+`content`, and `state`. Header entries add `level` and `header`, the heading
+text with its leading hash markers removed. A nonempty `content` argument
+uses a temporary state space. An omitted argument or the empty string uses
+the stored states.
 
 ## Visualize a state space
 
@@ -64,8 +72,11 @@ space.visualize("state_space.png", title="Document State Space")
 
 ## Use with MarkChain
 
-`MarkChain` learns text states from the Markdown input. Train on the
-document's content and sample with a text state as the starting value.
+`MarkChain` learns text states from the Markdown input. Its `start_state`
+uses the state string, such as `"# Title"`. The `StateSpace` IDs are a
+separate representation. For a trained chain and positive `length`, the
+initial state counts toward that length. The example therefore returns
+exactly its supplied starting text. See [MarkChain sampling](markchain.md#training-and-generation).
 
 ```python
 from mdp import Document, MarkChain
