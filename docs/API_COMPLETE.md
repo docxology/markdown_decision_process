@@ -96,13 +96,13 @@ ss = StateSpace(simplify_states=True, min_count=2)
 - `analyze(filepath: str) -> None`: Analyze file
 - `add_state(state_data: Dict) -> str`: Add a state manually
 - `add_transition(source: str, target: str, weight: float) -> None`: Add transition
-- `get_state(state_id: str) -> Dict`: Get state data
+- `get_state(state_id: str) -> dict | None`: Get state data for a known ID
 - `get_transitions(state_id: str) -> Dict`: Get state transitions
 - `get_successor_states(state_id: str) -> List[str]`: Get successors
 - `get_features(state_id: str) -> Dict`: Extract state features
 - `get_state_sequence(content: str) -> List[str]`: Get state sequence
-- `calculate_transition_probabilities() -> Dict`: Calculate probabilities
-- `extract_structure(content: str) -> Dict`: Extract document structure
+- `calculate_transition_probabilities() -> dict[str, dict[str, float]]`: Normalize counts and update graph edge weights
+- `extract_structure(content: str | None = None) -> list[dict]`: Return ordered document structure
 - `visualize(output_path: str, title: str) -> None`: Create visualization
 - `print_statistics() -> None`: Print statistics
 - `save(filepath: str) -> None`: Save state space
