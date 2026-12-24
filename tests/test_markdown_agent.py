@@ -321,5 +321,38 @@ def test_agent_private_methods():
     reward = agent._calculate_reward(element1, element2, "optimize")
     assert isinstance(reward, float)
 
+def test_load_models_rejects_legacy_pickle_checkpoint(tmp_path):
+    """Legacy object-array checkpoints must fail without running pickle reducers."""
+    import numpy as np
+
+    marker = tmp_path / "reducer_ran"
+
+    class Payload:
+        def __reduce__(self):
+            return (os.mkdir, (str(marker),))
+
+    array = np.empty((), dtype=object)
+    array[()] = Payload()
+    np.save(tmp_path / "value_function.npy", array)
+
+    with pytest.raises(ValueError, match="pickle"):
+        MarkdownAgent().load_models(str(tmp_path))
+
+    assert not marker.exists()
+
+
+def test_interact_optimize_preserves_existing_temp_interact_file(tmp_path, monkeypatch):
+    """Optimizing in memory must not overwrite or delete a user file in CWD."""
+    monkeypatch.chdir(tmp_path)
+    existing = tmp_path / "temp_interact.md"
+    existing.write_text("user data that must survive", encoding="utf-8")
+
+    result = MarkdownAgent().interact("# A\n\nText", objective="optimize")
+
+    assert result["modified_content"]
+    assert existing.exists()
+    assert existing.read_text(encoding="utf-8") == "user data that must survive"
+
+
 if __name__ == "__main__":
     pytest.main(["-xvs", __file__]) 

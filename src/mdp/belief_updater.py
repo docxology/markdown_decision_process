@@ -230,8 +230,10 @@ class BeliefUpdater:
             # Analyze structure based on state distributions
             total_states = len(state_space.states)
             if total_states > 0:
-                # Calculate structure score based on heading hierarchy
-                heading_ratio = state_types.get('heading', 0) / total_states
+                # StateSpace emits "header"; accept "heading" too so both
+                # vocabularies describe the same document structure.
+                heading_count = state_types.get('header', 0) + state_types.get('heading', 0)
+                heading_ratio = heading_count / total_states
                 beliefs['structure'] = min(heading_ratio * 5, 1.0)
                 
                 # Calculate readability based on paragraph to total ratio

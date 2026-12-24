@@ -10,8 +10,8 @@ character. This page describes the implementation in `src/mdp/markchain.py`.
 | --- | --- | --- |
 | `MarkChain(order=1, smoothing=0.01)` | `MarkChain` | Create an empty model. |
 | `train(markdown_text: str)` | `None` | Accumulate states, starting-state counts and adjacent transition counts from one string. |
-| `sample(length=10, start_state=None)` | `str` | Sample a sequence of state strings, joined with two newlines. |
-| `generate(length=10, prompt=None, temperature=1.0)` | `str` | Delegate to `sample(length=length, start_state=prompt)`. |
+| `sample(length=10, start_state=None, temperature=1.0)` | `str` | Sample a sequence of state strings, joined with two newlines. |
+| `generate(length=10, prompt=None, temperature=1.0)` | `str` | Delegate to `sample(length=length, start_state=prompt, temperature=temperature)`. |
 | `get_transition_probabilities(state: str)` | `dict[str, float]` | Normalize observed outgoing counts; return an empty dictionary for an unknown state. |
 | `save_model(filepath: str)` | `None` | Write model data as JSON. |
 | `load_model(filepath: str)` | `None` | Replace model data on this instance from JSON. |
@@ -52,8 +52,8 @@ assert chain.get_transition_probabilities("Unknown") == {}
 ## Saving and loading JSON
 
 `save_model` writes `order`, `smoothing`, transition counts, states and starting
-counts. `load_model` restores those fields on an existing instance. It does not
-set the `is_trained` flag; sampling checks whether states exist. Treat model files
+counts. `load_model` restores those fields on an existing instance and sets
+`is_trained` when the loaded model contains states. Treat model files
 as application input and supply a destination whose parent directory exists.
 Neither method accepts a Python pickle.
 
@@ -82,9 +82,10 @@ with TemporaryDirectory() as directory:
 
 `order` and `smoothing` are stored and serialized, but training currently counts
 adjacent state pairs regardless of `order` and does not apply smoothing to those
-counts. `temperature` is accepted by `generate` but is not used when it delegates
-to `sample`. These parameters therefore do not currently provide higher-order
-conditioning, Laplace smoothing or temperature-controlled generation.
+counts. `temperature` rescales sampling weights by `1 / temperature` before they
+are passed to Python's `random.choices`; values below 1 favor likely transitions
+and values above 1 flatten the distribution. These parameters therefore do not
+currently provide higher-order conditioning or Laplace smoothing.
 
 A `prompt` is an exact starting-state string, not a free-text completion context.
 Graph-guided policies, automatic document optimization, automatic formatting

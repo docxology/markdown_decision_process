@@ -3,6 +3,7 @@ MarkdownAgent: An autonomous agent that explores and exploits the Markdown state
 combining the other MDP components to generate, analyze, and optimize markdown documents.
 """
 
+import json
 import os
 import random
 import numpy as np
@@ -373,13 +374,13 @@ class MarkdownAgent:
         
         # Take actions based on objective
         if objective == "optimize":
-            # Directly use the optimizer
-            with open("temp_interact.md", "w", encoding="utf-8") as f:
-                f.write(markdown_content)
-                
-            modified_content = self.optimizer.transform("temp_interact.md")
-            os.remove("temp_interact.md")
-            
+            # Directly use the optimizer. Keep the temporary file out of the
+            # caller's working directory so no user file is overwritten.
+            with tempfile.TemporaryDirectory() as temp_dir:
+                temp_path = Path(temp_dir) / "interact.md"
+                temp_path.write_text(markdown_content, encoding="utf-8")
+                modified_content = self.optimizer.transform(str(temp_path))
+
             actions_taken.append({"action": "optimize", "result": "full_document"})
             
         elif objective == "extend":
@@ -445,38 +446,66 @@ class MarkdownAgent:
     def save_models(self, path: str) -> None:
         """
         Save trained models to a directory.
-        
+
+        The value function and experiences are written as JSON so loading never
+        has to deserialize pickled Python objects.
+
         Args:
             path: Directory to save models to
         """
         # Ensure directory exists
         os.makedirs(path, exist_ok=True)
-        
-        # Save value function
-        np.save(os.path.join(path, "value_function.npy"), np.array(self.value_function, dtype=object))
-        
-        # Save experiences
-        np.save(os.path.join(path, "experiences.npy"), np.array(self.experiences, dtype=object))
-        
+
+        with open(os.path.join(path, "value_function.json"), "w", encoding="utf-8") as f:
+            json.dump(self.value_function, f)
+
+        with open(os.path.join(path, "experiences.json"), "w", encoding="utf-8") as f:
+            json.dump(self.experiences, f)
+
         # Note: For a real implementation, we would need to add proper
         # serialization for the component models
-    
+
     def load_models(self, path: str) -> None:
         """
         Load trained models from a directory.
-        
+
+        Legacy ``.npy`` checkpoints were NumPy object arrays that required
+        pickle deserialization, which can execute arbitrary code. They are
+        rejected rather than loaded; save the model again to write JSON.
+
         Args:
             path: Directory to load models from
         """
-        value_function_path = os.path.join(path, "value_function.npy")
-        experiences_path = os.path.join(path, "experiences.npy")
-        
+        value_function_path = os.path.join(path, "value_function.json")
+        experiences_path = os.path.join(path, "experiences.json")
+        legacy_value_function_path = os.path.join(path, "value_function.npy")
+        legacy_experiences_path = os.path.join(path, "experiences.npy")
+
+        if os.path.exists(legacy_value_function_path):
+            raise ValueError(
+                "Legacy value_function.npy checkpoints require pickle and are not "
+                "supported; retrain and save the model as JSON."
+            )
+        if os.path.exists(legacy_experiences_path):
+            raise ValueError(
+                "Legacy experiences.npy checkpoints require pickle and are not "
+                "supported; retrain and save the model as JSON."
+            )
+
         if os.path.exists(value_function_path):
-            self.value_function = np.load(value_function_path, allow_pickle=True).item()
-            
+            with open(value_function_path, "r", encoding="utf-8") as f:
+                loaded_value_function = json.load(f)
+            if not isinstance(loaded_value_function, dict):
+                raise ValueError("value_function.json must contain a JSON object")
+            self.value_function = loaded_value_function
+
         if os.path.exists(experiences_path):
-            self.experiences = np.load(experiences_path, allow_pickle=True).tolist()
-            
+            with open(experiences_path, "r", encoding="utf-8") as f:
+                loaded_experiences = json.load(f)
+            if not isinstance(loaded_experiences, list):
+                raise ValueError("experiences.json must contain a JSON array")
+            self.experiences = loaded_experiences
+
         # Note: For a real implementation, we would need to add proper
         # deserialization for the component models
     

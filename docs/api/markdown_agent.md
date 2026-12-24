@@ -278,6 +278,10 @@ production_agent = MarkdownAgent()
 production_agent.load_models("trained_agent/")
 ```
 
+`save_models` writes `value_function.json` and `experiences.json`. `load_models`
+reads those JSON files and rejects legacy NumPy object checkpoints, which
+required pickle deserialization.
+
 ### Integration with External Tools
 
 ```python

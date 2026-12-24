@@ -367,4 +367,49 @@ class TestPandocModule:
             assert isinstance(results, dict)
             assert len(results) == 3  # 3 files
             assert all(results.values())  # All successful
-            assert mock_convert.call_count == 3 
+            assert mock_convert.call_count == 3
+
+
+def test_convert_with_transformations_infers_html_from_output_extension(tmp_path):
+    """A .html destination must receive HTML when to_format is omitted."""
+    if shutil.which("pandoc") is None:
+        pytest.skip("Pandoc is not installed")
+
+    source = tmp_path / "source.md"
+    source.write_text("# Title\n\nHello **world**\n", encoding="utf-8")
+    output = tmp_path / "out.html"
+
+    assert convert_with_transformations(source, output, to_format=None) is True
+    assert "<h1" in output.read_text(encoding="utf-8")
+
+
+def test_convert_with_transformations_explicit_html(tmp_path):
+    """Explicit to_format='html' continues to produce HTML."""
+    if shutil.which("pandoc") is None:
+        pytest.skip("Pandoc is not installed")
+
+    source = tmp_path / "source.md"
+    source.write_text("# Title\n\nHello **world**\n", encoding="utf-8")
+    output = tmp_path / "out.html"
+
+    assert convert_with_transformations(source, output, to_format="html") is True
+    assert "<h1" in output.read_text(encoding="utf-8")
+
+
+def test_pandoc_converter_with_transformations_infers_html(tmp_path):
+    """PandocConverter must infer HTML when transformations are requested."""
+    if shutil.which("pandoc") is None:
+        pytest.skip("Pandoc is not installed")
+
+    converter = PandocConverter()
+    source = tmp_path / "source.md"
+    source.write_text("# Title\n\nHello **world**\n", encoding="utf-8")
+    output = tmp_path / "out.html"
+
+    assert converter.convert(
+        input_path=source,
+        output_path=output,
+        to_format=None,
+        transformations=[HeadingLevelTransformation(increment=1)],
+    ) is True
+    assert "<h1" in output.read_text(encoding="utf-8")
