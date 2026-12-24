@@ -168,6 +168,35 @@ class TestBeliefUpdater:
         # Belief values should be between 0 and 1
         for value in beliefs.values():
             assert 0 <= value <= 1
+
+    def test_analyze_document_counts_state_space_headers(self):
+        """StateSpace emits 'header' states; they must raise the structure belief."""
+        space = StateSpace()
+        space.parse_markdown("# Title\n\n## Section\n\nParagraph text.")
+
+        beliefs = BeliefUpdater(noise_factor=0).analyze_document(space)
+
+        assert beliefs["structure"] > 0
+
+    def test_analyze_document_reports_zero_structure_without_headings(self):
+        """A document without headings keeps the structure belief at zero."""
+        space = StateSpace()
+        space.parse_markdown("Just a paragraph.")
+
+        beliefs = BeliefUpdater(noise_factor=0).analyze_document(space)
+
+        assert beliefs["structure"] == 0.0
+
+    def test_state_space_header_vocabulary_agrees_with_belief_updater(self):
+        """The StateSpace type vocabulary is the one BeliefUpdater interprets."""
+        space = StateSpace()
+        space.parse_markdown("# Title\n\nParagraph.")
+
+        state_types = {state["type"] for state in space.states.values()}
+        beliefs = BeliefUpdater(noise_factor=0).analyze_document(space)
+
+        assert "header" in state_types
+        assert beliefs["structure"] > 0
     
     def test_update_confidence(self):
         """Test updating confidence based on observations."""

@@ -24,8 +24,110 @@ except ImportError:
     def smog_index(text): return 10.0            # Neutral SMOG score
     def coleman_liau_index(text): return 12.0    # Grade 12 level
 
+from ._headings import iter_fenced_lines
 from .document import Document
 from .state_space import StateSpace
+
+_ATX_HEADING = re.compile(r"^(#{1,6})\s+(.+)$")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+\.)\s+")
+_TABLE_DIVIDER = re.compile(r"^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)+\|?\s*$")
+
+
+def _flatten_headings(structure: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Return heading nodes in document order, including nested sections."""
+    headings: List[Dict[str, Any]] = []
+    for node in structure:
+        if node.get("type") == "heading":
+            headings.append(node)
+        headings.extend(_flatten_headings(node.get("children", [])))
+    return headings
+
+
+def _document_blocks(document: Document) -> List[Dict[str, Any]]:
+    """Return a flat, document-ordered inventory of block elements.
+
+    ``Document.get_structure`` describes only the heading hierarchy, so the
+    density and balance metrics need their own inventory that includes
+    paragraphs, lists, code blocks, blockquotes and tables outside fences.
+    """
+    content = document.get_content()
+    lines = content.split("\n")
+    fenced_flags = [fenced for _, _, fenced in iter_fenced_lines(content)]
+    blocks: List[Dict[str, Any]] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        if not line.strip():
+            index += 1
+            continue
+        if fenced_flags[index]:
+            blocks.append({"type": "code"})
+            while index < len(lines) and fenced_flags[index]:
+                index += 1
+            continue
+        heading = _ATX_HEADING.match(line)
+        if heading:
+            blocks.append({
+                "type": "heading",
+                "level": len(heading.group(1)),
+                "text": heading.group(2).strip(),
+            })
+            index += 1
+            continue
+        if line.lstrip().startswith(">"):
+            blocks.append({"type": "blockquote"})
+            index += 1
+            continue
+        if (
+            "|" in line
+            and index + 1 < len(lines)
+            and not fenced_flags[index + 1]
+            and _TABLE_DIVIDER.match(lines[index + 1])
+        ):
+            blocks.append({"type": "table"})
+            index += 2
+            while index < len(lines) and lines[index].strip() and "|" in lines[index]:
+                index += 1
+            continue
+        if _LIST_ITEM.match(line):
+            blocks.append({"type": "list"})
+            index += 1
+            while (
+                index < len(lines)
+                and lines[index].strip()
+                and not fenced_flags[index]
+                and _LIST_ITEM.match(lines[index])
+            ):
+                index += 1
+            continue
+        blocks.append({"type": "paragraph"})
+        index += 1
+        while index < len(lines) and lines[index].strip() and not fenced_flags[index]:
+            if (
+                _ATX_HEADING.match(lines[index])
+                or _LIST_ITEM.match(lines[index])
+                or lines[index].lstrip().startswith(">")
+                or (
+                    "|" in lines[index]
+                    and index + 1 < len(lines)
+                    and not fenced_flags[index + 1]
+                    and _TABLE_DIVIDER.match(lines[index + 1])
+                )
+            ):
+                break
+            index += 1
+    return blocks
+
+
+def _inline_element_counts(content: str) -> Dict[str, int]:
+    """Count inline links and images outside fenced code blocks."""
+    unfenced = "\n".join(
+        line for _, line, fenced in iter_fenced_lines(content) if not fenced
+    )
+    return {
+        "link": len(re.findall(r"(?<!!)\[[^\]]+\]\([^)]+\)", unfenced)),
+        "image": len(re.findall(r"!\[[^\]]*\]\([^)]+\)", unfenced)),
+    }
 
 
 class DocumentQuality:
@@ -234,11 +336,15 @@ class DocumentQuality:
             'image': 0
         }
         
-        # Count all elements
-        for element in structure:
+        # Count all block elements
+        for element in _document_blocks(document):
             element_type = element['type']
             if element_type in element_counts:
                 element_counts[element_type] += 1
+
+        # Count inline links and images outside fenced code blocks
+        for element_type, count in _inline_element_counts(document.get_content()).items():
+            element_counts[element_type] += count
         
         # Count total elements
         total_elements = sum(element_counts.values())
@@ -294,14 +400,13 @@ class DocumentQuality:
         Returns:
             Dictionary of structural balance metrics
         """
-        # Extract headings and their levels
+        # Extract headings and their levels, including nested sections
         headings = []
-        for element in structure:
-            if element['type'] == 'heading':
-                headings.append({
-                    'level': element['level'],
-                    'text': element['text']
-                })
+        for element in _flatten_headings(structure):
+            headings.append({
+                'level': element['level'],
+                'text': element['text']
+            })
         
         # Check if document has a title (h1)
         has_title = any(h['level'] == 1 for h in headings)
@@ -324,13 +429,14 @@ class DocumentQuality:
         # Calculate section balance
         sections = []
         current_section: Dict[str, Any] = {'heading': None, 'elements': []}
+        body_types = {'paragraph', 'list', 'code', 'blockquote', 'table'}
         
-        for element in structure:
+        for element in _document_blocks(document):
             if element['type'] == 'heading':
                 if current_section['elements']:
                     sections.append(current_section)
                 current_section = {'heading': element, 'elements': []}
-            else:
+            elif element['type'] in body_types:
                 current_section['elements'].append(element)
                 
         # Add the final section
@@ -354,7 +460,10 @@ class DocumentQuality:
             section_balance = max(0, 1 - min(cv, 1))
         
         # Calculate content type distribution
-        element_types = [element['type'] for element in structure]
+        element_types = {element['type'] for element in _document_blocks(document)}
+        for element_type, count in _inline_element_counts(document.get_content()).items():
+            if count:
+                element_types.add(element_type)
         unique_types = set(element_types)
         type_balance = len(unique_types) / 8  # Normalize by number of possible types
         

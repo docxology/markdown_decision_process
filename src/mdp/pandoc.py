@@ -170,6 +170,26 @@ def convert_document(
         return False
 
 
+_EXTENSION_FORMATS = {
+    ".adoc": "asciidoc",
+    ".docx": "docx",
+    ".epub": "epub",
+    ".htm": "html",
+    ".html": "html",
+    ".md": "markdown",
+    ".markdown": "markdown",
+    ".odt": "odt",
+    ".pdf": "pdf",
+    ".rst": "rst",
+    ".tex": "latex",
+}
+
+
+def _infer_format_from_path(path: Union[str, Path]) -> Optional[str]:
+    """Infer a Pandoc output format from a path's extension."""
+    return _EXTENSION_FORMATS.get(Path(path).suffix.lower())
+
+
 def convert_with_transformations(
     input_path: Union[str, Path],
     output_path: Union[str, Path],
@@ -195,6 +215,14 @@ def convert_with_transformations(
         True if the entire process was successful, False otherwise
     """
     try:
+        resolved_to_format = to_format or _infer_format_from_path(output_path)
+        markdown_target = (
+            resolved_to_format is None or resolved_to_format.lower() == "markdown"
+        )
+        if not markdown_target and post_transformations:
+            print("Warning: Cannot apply post-transformations to non-markdown output")
+            post_transformations = None
+
         # Create temporary files for intermediate steps
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_dir_path = Path(temp_dir)
@@ -219,43 +247,32 @@ def convert_with_transformations(
                 pandoc_input = input_path
             
             # Step 2: Apply Pandoc conversion
-            if to_format and to_format.lower() != "markdown":
-                # If converting to a non-markdown format, use the final output path
-                if post_transformations and len(post_transformations) > 0:
-                    # Need an intermediate file for post-transformations
-                    pandoc_output = temp_dir_path / "pandoc_output.md"
-                else:
-                    # Final output
-                    pandoc_output = output_path
-                
-                # Run Pandoc
+            if not markdown_target:
+                # Non-markdown target: write the converted document directly.
+                pandoc_output = output_path
                 conversion_success = convert_document(
                     input_path=pandoc_input,
                     output_path=pandoc_output,
                     from_format=from_format,
-                    to_format=to_format,
+                    to_format=resolved_to_format,
                     extra_args=pandoc_args
                 )
-                
+
                 if not conversion_success:
                     return False
-                
-                # If no post-transformations, we're done
-                if not post_transformations or len(post_transformations) == 0:
-                    return True
-                
-                # If the output is not markdown, we can't apply post-transformations
-                if to_format.lower() != "markdown":
-                    print("Warning: Cannot apply post-transformations to non-markdown output")
+
+                # Post-transformations were cleared above for non-markdown output
+                if not post_transformations:
                     return True
             else:
-                # Either markdown output or no format specified
+                # Markdown output (explicit, inferred, or unspecified): keep a
+                # Markdown intermediate so post-transformations can run.
                 pandoc_output = temp_dir_path / "pandoc_output.md"
                 conversion_success = convert_document(
                     input_path=pandoc_input,
                     output_path=pandoc_output,
                     from_format=from_format,
-                    to_format=to_format or "markdown",
+                    to_format=resolved_to_format or "markdown",
                     extra_args=pandoc_args
                 )
                 
@@ -270,7 +287,7 @@ def convert_with_transformations(
                 # Apply post-transformations
                 doc = Document(pandoc_output)
                 pipeline.apply(doc, output_path)
-            elif not (to_format and to_format.lower() != "markdown"):
+            elif markdown_target:
                 # Copy the Pandoc output to the final output path if we haven't already written to it
                 with open(pandoc_output, "r", encoding="utf-8") as src:
                     with open(output_path, "w", encoding="utf-8") as dst:
@@ -519,7 +536,10 @@ class PandocConverter:
             )
         
         # Determine if we're converting to a format that supports transformations
-        supports_transformations = to_format is None or to_format.lower() == "markdown"
+        resolved_to_format = to_format or _infer_format_from_path(output_path)
+        supports_transformations = (
+            resolved_to_format is None or resolved_to_format.lower() == "markdown"
+        )
         
         if transformations and not supports_transformations:
             print("Warning: Transformations can only be applied when converting to markdown.")

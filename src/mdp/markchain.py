@@ -115,33 +115,52 @@ class MarkChain:
 
         self.is_trained = True
             
-    def sample(self, length: int = 10, start_state: Optional[str] = None) -> str:
+    def _temperature_weights(
+        self, weights: List[float], temperature: float
+    ) -> List[float]:
+        """Rescale sampling weights by ``1 / temperature``."""
+        if temperature <= 0:
+            raise ValueError("temperature must be greater than 0")
+        if temperature == 1.0:
+            return weights
+        scaled = [weight ** (1.0 / temperature) for weight in weights]
+        return scaled or weights
+
+    def sample(
+        self,
+        length: int = 10,
+        start_state: Optional[str] = None,
+        temperature: float = 1.0,
+    ) -> str:
         """
         Generate a sample from the model.
-        
+
         Args:
             length: Number of states to generate
             start_state: Starting state (if None, sample from start states)
-            
+            temperature: Sampling temperature (higher = more random)
+
         Returns:
             Generated markdown text
         """
         if not self.states:
             return ""
-            
+
         # Choose starting state
         if start_state is None:
             if self.start_states:
                 states_list = list(self.start_states.keys())
-                weights = [self.start_states[s] for s in states_list]
+                weights = self._temperature_weights(
+                    [self.start_states[s] for s in states_list], temperature
+                )
                 current = random.choices(states_list, weights=weights)[0]  # nosec B311  # Document-model sampling only; never a security token.
             else:
                 current = random.choice(list(self.states))  # nosec B311  # Document-model sampling only; never a security token.
         else:
             current = start_state
-            
+
         result = [current]
-        
+
         # Generate sequence
         for _ in range(length - 1):
             if current not in self.transitions or not self.transitions[current]:
@@ -150,26 +169,28 @@ class MarkChain:
             else:
                 # Sample next state
                 next_states = list(self.transitions[current].keys())
-                weights = [self.transitions[current][s] for s in next_states]
+                weights = self._temperature_weights(
+                    [self.transitions[current][s] for s in next_states], temperature
+                )
                 current = random.choices(next_states, weights=weights)[0]  # nosec B311  # Document-model sampling only; never a security token.
             result.append(current)
-            
+
         return '\n\n'.join(result)
-        
-    def generate(self, length: int = 10, prompt: Optional[str] = None, 
+
+    def generate(self, length: int = 10, prompt: Optional[str] = None,
                 temperature: float = 1.0) -> str:
         """
         Generate markdown content.
-        
+
         Args:
             length: Number of states to generate
             prompt: Starting prompt
             temperature: Temperature for sampling (higher = more random)
-            
+
         Returns:
             Generated markdown
         """
-        return self.sample(length=length, start_state=prompt)
+        return self.sample(length=length, start_state=prompt, temperature=temperature)
         
     def get_transition_probabilities(self, state: str) -> Dict[str, float]:
         """
@@ -217,3 +238,4 @@ class MarkChain:
         })
         self.states = set(data['states'])
         self.start_states = Counter(data['start_states'])
+        self.is_trained = bool(self.states)

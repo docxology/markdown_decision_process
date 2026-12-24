@@ -135,16 +135,21 @@ class ListFormatTransformation(Transformation):
         transformed_doc.save(output_path)
     
     def _convert_unordered_to_ordered(self, content: str) -> str:
-        """Convert unordered lists to ordered lists."""
-        lines = content.split('\n')
+        """Convert unordered lists to ordered lists outside fenced code."""
         transformed_lines = []
         
         # Track list items and their nesting level
         in_list = False
         list_items: List[str] = []
-        list_indents = {}  # Maps indent level to current counter
+        list_indents: Dict[int, int] = {}  # Maps indent level to current counter
         
-        for line in lines:
+        for _, line, fenced in iter_fenced_lines(content):
+            if fenced:
+                in_list = False
+                list_indents = {}
+                transformed_lines.append(line)
+                continue
+
             # Check for unordered list items
             list_match = re.match(r'^(\s*)[\*\-]\s+(.+)$', line)
             if list_match:
@@ -175,11 +180,14 @@ class ListFormatTransformation(Transformation):
         return '\n'.join(transformed_lines)
     
     def _change_bullet_style(self, content: str) -> str:
-        """Change bullet style for unordered lists."""
-        lines = content.split('\n')
+        """Change bullet style for unordered lists outside fenced code."""
         transformed_lines = []
         
-        for line in lines:
+        for _, line, fenced in iter_fenced_lines(content):
+            if fenced:
+                transformed_lines.append(line)
+                continue
+
             # Check for unordered list items
             list_match = re.match(r'^(\s*)[\*\-]\s+(.+)$', line)
             if list_match:
@@ -271,61 +279,70 @@ class LinkFormatTransformation(Transformation):
         transformed_doc.save(output_path)
     
     def _convert_to_reference(self, content: str) -> str:
-        """Convert inline links to reference-style links."""
-        # Find all inline links
-        inline_links = re.findall(r'\[([^\]]+)\]\(([^)]+)\)', content)
-        
-        if not inline_links:
-            return content
-        
-        # Create reference links
-        reference_definitions = []
-        transformed_content = content
-        
-        for i, (text, url) in enumerate(inline_links, 1):
-            ref_id = str(i)
-            # Replace inline link with reference link
-            transformed_content = transformed_content.replace(
-                f"[{text}]({url})", 
-                f"[{text}][{ref_id}]", 
-                1
-            )
-            # Add reference definition
+        """Convert inline links to reference-style links outside fenced code."""
+        reference_definitions: List[str] = []
+        transformed_lines: List[str] = []
+
+        def replace_inline(match: re.Match) -> str:
+            text, url = match.group(1), match.group(2)
+            ref_id = str(len(reference_definitions) + 1)
             reference_definitions.append(f"[{ref_id}]: {url}")
-        
+            return f"[{text}][{ref_id}]"
+
+        for _, line, fenced in iter_fenced_lines(content):
+            if fenced:
+                transformed_lines.append(line)
+                continue
+            transformed_lines.append(
+                re.sub(r'\[([^\]]+)\]\(([^)]+)\)', replace_inline, line)
+            )
+
+        transformed_content = '\n'.join(transformed_lines)
+
         # Append reference definitions at the end
         if reference_definitions:
             transformed_content += "\n\n" + "\n".join(reference_definitions)
-        
+
         return transformed_content
     
     def _convert_to_inline(self, content: str) -> str:
-        """Convert reference-style links to inline links."""
-        # Find all reference links and their definitions
-        reference_links = re.findall(r'\[([^\]]+)\]\[([^\]]+)\]', content)
-        reference_defs = dict(re.findall(r'\[([^\]]+)\]:\s*([^\s]+)', content))
-        
-        transformed_content = content
-        
-        for text, ref_id in reference_links:
-            if ref_id in reference_defs:
-                url = reference_defs[ref_id]
-                # Replace reference link with inline link
-                transformed_content = transformed_content.replace(
-                    f"[{text}][{ref_id}]", 
-                    f"[{text}]({url})", 
-                    1
+        """Convert reference-style links to inline links outside fenced code."""
+        lines = list(iter_fenced_lines(content))
+
+        # Find all reference definitions outside fenced code blocks
+        reference_defs: Dict[str, str] = {}
+        for _, line, fenced in lines:
+            if fenced:
+                continue
+            for ref_id, url in re.findall(r'\[([^\]]+)\]:\s*([^\s]+)', line):
+                reference_defs[ref_id] = url
+
+        transformed_lines: List[str] = []
+        for _, line, fenced in lines:
+            if fenced:
+                transformed_lines.append(line)
+                continue
+
+            transformed_line = line
+            for text, ref_id in re.findall(r'\[([^\]]+)\]\[([^\]]+)\]', transformed_line):
+                if ref_id in reference_defs:
+                    transformed_line = transformed_line.replace(
+                        f"[{text}][{ref_id}]",
+                        f"[{text}]({reference_defs[ref_id]})",
+                        1
+                    )
+
+            # Remove reference definitions
+            for ref_id in reference_defs:
+                transformed_line = re.sub(
+                    r'\[' + re.escape(ref_id) + r'\]:\s*[^\s]+\s*',
+                    '',
+                    transformed_line
                 )
-        
-        # Remove reference definitions
-        for ref_id in reference_defs:
-            transformed_content = re.sub(
-                r'\[' + re.escape(ref_id) + r'\]:\s*[^\s]+\s*\n?', 
-                '', 
-                transformed_content
-            )
-        
-        return transformed_content
+
+            transformed_lines.append(transformed_line)
+
+        return '\n'.join(transformed_lines)
 
 
 class TableFormatTransformation(Transformation):
@@ -355,6 +372,7 @@ class TableFormatTransformation(Transformation):
         """
         content = document.get_content()
         lines = content.split('\n')
+        fenced_flags = [fenced for _, _, fenced in iter_fenced_lines(content)]
         transformed_lines = []
         
         # Process each line
@@ -363,8 +381,14 @@ class TableFormatTransformation(Transformation):
             current_line = lines[i]
             transformed_lines.append(current_line)
             
-            # Check if this line starts a table header row
-            if i + 1 < len(lines) and re.match(r'\|[^|]*\|', current_line) and re.match(r'\|\s*[-:]+\s*\|', lines[i + 1]):
+            # Check if this line starts a table header row outside fenced code
+            if (
+                not fenced_flags[i]
+                and i + 1 < len(lines)
+                and not fenced_flags[i + 1]
+                and re.match(r'\|[^|]*\|', current_line)
+                and re.match(r'\|\s*[-:]+\s*\|', lines[i + 1])
+            ):
                 # This is a table header followed by a divider row
                 divider_line = lines[i + 1]
                 columns = divider_line.count('|') - 1
@@ -423,21 +447,29 @@ class TextStyleTransformation(Transformation):
             output_path: Path to save the transformed document
         """
         content = document.get_content()
-        
-        # Transform bold text
-        if self.bold_style == "**":
-            content = re.sub(r'__([^_]+)__', r'**\1**', content)
-        else:
-            content = re.sub(r'\*\*([^*]+)\*\*', r'__\1__', content)
-        
-        # Transform italic text
-        if self.italic_style == "*":
-            content = re.sub(r'_([^_]+)_', r'*\1*', content)
-        else:
-            content = re.sub(r'\*([^*]+)\*', r'_\1_', content)
-        
+        transformed_lines = []
+
+        for _, line, fenced in iter_fenced_lines(content):
+            if fenced:
+                transformed_lines.append(line)
+                continue
+
+            # Transform bold text
+            if self.bold_style == "**":
+                line = re.sub(r'__([^_]+)__', r'**\1**', line)
+            else:
+                line = re.sub(r'\*\*([^*]+)\*\*', r'__\1__', line)
+
+            # Transform italic text
+            if self.italic_style == "*":
+                line = re.sub(r'_([^_]+)_', r'*\1*', line)
+            else:
+                line = re.sub(r'\*([^*]+)\*', r'_\1_', line)
+
+            transformed_lines.append(line)
+
         # Create a new document with transformed content
-        transformed_doc = Document(content=content)
+        transformed_doc = Document(content='\n'.join(transformed_lines))
         transformed_doc.save(output_path)
 
 

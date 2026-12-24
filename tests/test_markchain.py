@@ -131,4 +131,37 @@ def test_generate_and_analyze_samples():
     # Test assertions
     assert len(samples) == num_samples
     assert all(isinstance(sample, str) for sample in samples)
-    assert all(len(sample) > 0 for sample in samples) 
+    assert all(len(sample) > 0 for sample in samples)
+
+
+def test_generate_temperature_changes_sampling_distribution(monkeypatch):
+    """Temperature must rescale transition weights passed to random.choices."""
+    chain = MarkChain()
+    chain.train("# A\n\nA\n\nA\n\nA\n\nB")
+
+    recorded = []
+
+    def record_choices(population, weights=None, **kwargs):
+        recorded.append(list(weights))
+        return [population[0]]
+
+    monkeypatch.setattr(random, "choices", record_choices)
+
+    chain.generate(length=2, prompt="A", temperature=0.01)
+    chain.generate(length=2, prompt="A", temperature=10.0)
+
+    assert recorded[0] != recorded[1]
+
+
+def test_load_model_restores_trained_flag(tmp_path):
+    """A loaded model with states must be usable as a trained chain."""
+    chain = MarkChain()
+    chain.train("# A\n\nParagraph\n\n## B")
+    model_path = tmp_path / "chain.json"
+    chain.save_model(str(model_path))
+
+    loaded = MarkChain()
+    assert loaded.is_trained is False
+    loaded.load_model(str(model_path))
+
+    assert loaded.is_trained is True
