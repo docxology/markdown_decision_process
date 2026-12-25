@@ -679,8 +679,8 @@ class VisualizationExporter:
                 recommendations.append("Consider simplifying language to improve readability.")
             
             structure = quality_metrics.get('structural_balance', {})
-            if 'heading_distribution' in structure and structure['heading_distribution'] < 0.5:
-                recommendations.append("Add more subheadings to better organize content.")
+            if structure.get('hierarchy_valid') is False:
+                recommendations.append("Repair heading hierarchy so headings do not skip levels.")
             
             if not recommendations:
                 recommendations.append("Document analysis complete. No specific recommendations.")

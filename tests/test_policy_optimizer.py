@@ -487,6 +487,45 @@ class TestPolicyOptimizer:
         
         # Document with good structure should have higher structure clarity reward
         assert good_reward > poor_reward
+
+    def test_structure_clarity_penalizes_skipped_heading_levels(self, policy_optimizer):
+        """A skipped heading level must lower the reward for otherwise equal documents."""
+        valid_structure = [
+            {"type": "header", "level": 1, "text": "Title", "content": "# Title"},
+            {"type": "paragraph", "text": "Intro", "content": "Intro"},
+            {"type": "header", "level": 2, "text": "Section", "content": "## Section"},
+            {"type": "paragraph", "text": "Content", "content": "Content"},
+        ]
+        skipped_structure = [
+            {"type": "header", "level": 1, "text": "Title", "content": "# Title"},
+            {"type": "paragraph", "text": "Intro", "content": "Intro"},
+            {"type": "header", "level": 3, "text": "Section", "content": "### Section"},
+            {"type": "paragraph", "text": "Content", "content": "Content"},
+        ]
+
+        valid_reward = policy_optimizer._structure_clarity_reward(valid_structure)
+        skipped_reward = policy_optimizer._structure_clarity_reward(skipped_structure)
+
+        assert skipped_reward < valid_reward
+
+    def test_optimize_with_func_accepts_document_and_path(self, tmp_path):
+        """The custom-reward entry point must optimize explicit document inputs."""
+        content = "# Title\n\nA short paragraph.\n"
+        reward_fn = lambda element: 1.0 if element.get("type") == "header" else 0.5
+        optimizer = PolicyOptimizer(max_iterations=1)
+
+        document_result = optimizer.optimize_with_func(
+            reward_fn, Document(content=content)
+        )
+        assert document_result["optimized_content"].startswith("# Title")
+
+        markdown_path = tmp_path / "input.md"
+        markdown_path.write_text(content, encoding="utf-8")
+        path_result = optimizer.optimize_with_func(reward_fn, markdown_path)
+        assert path_result["optimized_content"].startswith("# Title")
+
+        with pytest.raises(ValueError, match="document"):
+            optimizer.optimize_with_func(reward_fn)
     
     def test_get_possible_transforms(self, policy_optimizer):
         """Test the transformation possibility detection."""

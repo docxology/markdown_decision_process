@@ -193,6 +193,23 @@ def test_get_lists(sample_document):
     assert any("List item 1" in item for item in list_items)
     assert any("List item 2" in item for item in list_items)
 
+
+@pytest.mark.parametrize("fence", ["```", "~~~"])
+def test_fenced_code_is_excluded_from_paragraphs_and_lists(fence):
+    """Code block contents must not be parsed as document paragraphs or lists."""
+    content = (
+        "Intro\n\n"
+        f"{fence}python\na = 1\n\n- not a real list\n\nb = 2\n{fence}\n\n"
+        "Outro\n\n- real item\n"
+    )
+    document = Document(content=content)
+
+    assert document.get_paragraphs() == ["Intro", "Outro"]
+    assert document.get_lists() == [{"type": "unordered", "items": ["real item"]}]
+    assert document.get_statistics()["paragraph_count"] == 2
+    assert document.get_statistics()["list_count"] == 1
+    assert document.search("not a real list", ["paragraphs", "lists"]) == []
+
 def test_get_code_blocks(sample_document):
     """Test retrieving code blocks from the document."""
     code_blocks = sample_document.get_code_blocks()

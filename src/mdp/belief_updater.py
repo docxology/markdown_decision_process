@@ -51,14 +51,21 @@ class BeliefUpdater:
         # Initialize observations storage
         self.observations: List[Dict[str, Any]] = []
         
-        # Create belief_state as property alias for beliefs
-        self.belief_state = self.beliefs
-        
         # Observation model: P(observation | semantic class)
         self._initialize_observation_model()
         
         # Transition model: P(semantic class' | semantic class)
         self._initialize_transition_model()
+
+    @property
+    def belief_state(self) -> Dict[str, float]:
+        """Return the live belief distribution."""
+        return self.beliefs
+
+    @belief_state.setter
+    def belief_state(self, value: Dict[str, float]) -> None:
+        """Replace the belief distribution while keeping the alias live."""
+        self.beliefs = value
         
     def update_belief(self, key: str, value: float) -> None:
         """
