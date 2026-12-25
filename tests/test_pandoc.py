@@ -300,6 +300,39 @@ class TestPandocModule:
         assert converter.supported_formats == {"input": [], "output": []}
         assert mock_which_not_found.call_count >= 1  # Called at least once
 
+    def test_pandoc_path_override_used_when_not_on_path(self, tmp_path):
+        """A valid override must survive missing PATH lookup and drive format/convert calls."""
+        override = tmp_path / "pandoc-override"
+        override.write_text("#!/bin/sh\n", encoding="utf-8")
+        override.chmod(0o755)
+
+        input_result = MagicMock(returncode=0, stdout="markdown\ngfm\n")
+        output_result = MagicMock(returncode=0, stdout="html\ndocx\n")
+        convert_result = MagicMock(returncode=0, stderr="")
+
+        with patch("shutil.which", return_value=None), patch(
+            "subprocess.run", side_effect=[input_result, output_result, convert_result]
+        ) as mock_run:
+            converter = PandocConverter(pandoc_path_override=str(override))
+
+            assert converter.pandoc_path == str(override)
+            assert converter.is_pandoc_available() is True
+            assert converter.supported_formats == {
+                "input": ["markdown", "gfm"],
+                "output": ["html", "docx"],
+            }
+
+            source = tmp_path / "source.md"
+            source.write_text("# Title\n", encoding="utf-8")
+            target = tmp_path / "target.html"
+            assert converter.convert(source, target, to_format="html") is True
+
+            assert [call.args[0][0] for call in mock_run.call_args_list] == [
+                str(override),
+                str(override),
+                str(override),
+            ]
+
     def test_pandoc_converter_convert(self, mock_which, mock_subprocess_run, sample_md_file, tmp_path):
         """Test converting a document using the PandocConverter class."""
         # Mock the check_pandoc_installed and convert_document functions

@@ -327,5 +327,32 @@ class TestBeliefUpdater:
         # Entropy should be positive
         assert entropy >= 0
 
+    def test_belief_state_stays_in_sync_after_mutations(self, tmp_path):
+        """The public alias must track every replacement of the beliefs mapping."""
+        updater = BeliefUpdater()
+        observation = {
+            "header_level": 1,
+            "contains_code": False,
+            "contains_list": False,
+            "keyword_matches": ["instruction"],
+        }
+
+        updater.update_belief_batch([observation])
+        assert updater.belief_state is updater.beliefs
+
+        updater.reset_beliefs()
+        assert updater.belief_state is updater.beliefs
+        assert updater.belief_state["instruction"] == 0.0
+
+        belief_path = tmp_path / "beliefs.json"
+        updater.save_beliefs(str(belief_path))
+        updater.load_beliefs(str(belief_path))
+        assert updater.belief_state is updater.beliefs
+
+        markdown_path = tmp_path / "analysis.md"
+        markdown_path.write_text("# Heading\n\nA paragraph.\n", encoding="utf-8")
+        updater.analyze_document_file(str(markdown_path))
+        assert updater.belief_state is updater.beliefs
+
 if __name__ == "__main__":
     pytest.main(["-xvs", __file__]) 

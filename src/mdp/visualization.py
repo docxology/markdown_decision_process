@@ -74,7 +74,7 @@ def plot_document_metrics(metrics_dict: Dict[str, Dict[str, Dict[str, float]]],
     # Process readability metrics
     readability_metrics = {
         "flesch_reading_ease": "Flesch Reading Ease",
-        "flesch_kincaid_grade": "Flesch-Kincaid Grade"
+        "overall_readability": "Overall Readability"
     }
     
     readability_values: Dict[str, List[float]] = {name: [] for name in doc_names}
@@ -101,7 +101,7 @@ def plot_document_metrics(metrics_dict: Dict[str, Dict[str, Dict[str, float]]],
     # Process information density metrics
     density_metrics = {
         "lexical_diversity": "Lexical Diversity",
-        "entropy": "Information Entropy"
+        "overall_density": "Overall Density"
     }
     
     density_values: Dict[str, List[float]] = {name: [] for name in doc_names}
@@ -125,8 +125,8 @@ def plot_document_metrics(metrics_dict: Dict[str, Dict[str, Dict[str, float]]],
     
     # Process structural metrics
     structure_metrics = {
-        "heading_distribution": "Heading Distribution",
-        "content_variety": "Content Variety"
+        "hierarchy_score": "Heading Hierarchy",
+        "section_balance": "Section Balance"
     }
     
     structure_values: Dict[str, List[float]] = {name: [] for name in doc_names}

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import List, Dict, Optional, Union, Any
 
-from ._headings import iter_atx_headings
+from ._headings import iter_atx_headings, iter_fenced_lines
 
 
 class Document:
@@ -65,6 +65,14 @@ class Document:
         self._parsed_lists: Optional[List[Dict[str, Any]]] = None
         self._parsed_code_blocks: Optional[List[Dict[str, Any]]] = None
         self._parsed_structure: Optional[List[Dict[str, Any]]] = None
+
+    def _get_unfenced_content(self) -> str:
+        """Return document text with fenced code blocks removed."""
+        return "\n".join(
+            line
+            for _, line, fenced in iter_fenced_lines(self._content)
+            if not fenced
+        )
     
     def get_content(self) -> str:
         """
@@ -106,8 +114,9 @@ class Document:
             # Define pattern for paragraphs (text blocks not starting with #, -, *, 1-9., or ```)
             # Using a simpler approach that avoids look-behind assertions with variable width
             paragraphs = []
+            unfenced_content = self._get_unfenced_content()
             # Split content into blocks separated by blank lines
-            blocks = re.split(r'\n\s*\n', self._content)
+            blocks = re.split(r'\n\s*\n', unfenced_content)
             
             for block in blocks:
                 block = block.strip()
@@ -158,7 +167,8 @@ class Document:
             ol_pattern = r'(?:^|\n\n)(\d+\.[^\S\n][^\n]+(?:\n\d+\.[^\S\n][^\n]+)*)(?=\n\n|\n?\Z)'
             
             # Find unordered lists
-            for ul_match in re.finditer(ul_pattern, "\n\n" + self._content, re.MULTILINE):
+            unfenced_content = self._get_unfenced_content()
+            for ul_match in re.finditer(ul_pattern, "\n\n" + unfenced_content, re.MULTILINE):
                 items = re.findall(r'[\*\-]\s+(.+)', ul_match.group(1))
                 self._parsed_lists.append({
                     'type': 'unordered',
@@ -166,7 +176,7 @@ class Document:
                 })
             
             # Find ordered lists
-            for ol_match in re.finditer(ol_pattern, "\n\n" + self._content, re.MULTILINE):
+            for ol_match in re.finditer(ol_pattern, "\n\n" + unfenced_content, re.MULTILINE):
                 items = re.findall(r'\d+\.\s+(.+)', ol_match.group(1))
                 self._parsed_lists.append({
                     'type': 'ordered',

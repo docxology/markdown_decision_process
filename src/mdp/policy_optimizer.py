@@ -325,18 +325,21 @@ class PolicyOptimizer:
             "reward_history": reward_history
         }
     
-    def optimize_with_func(self, reward_fn):
+    def optimize_with_func(self, reward_fn, document=None):
         """
         Optimize the document using a specific reward function.
         
         Args:
             reward_fn: Reward function to use for optimization
+            document: Document instance or path to optimize
         
         Returns:
             Optimized document
         """
         self.set_reward_function(reward_fn)
-        return self.transform(self.state_space)
+        if document is None:
+            raise ValueError("document is required for optimization")
+        return self.optimize(document)
     
     def transform(self, markdown_path: str) -> str:
         """
@@ -616,6 +619,7 @@ class PolicyOptimizer:
             
         # Track header levels to check hierarchy
         current_level = 0
+        previous_level: Optional[int] = None
         sections = []
         current_section: List[Dict[str, Any]] = []
         
@@ -629,8 +633,9 @@ class PolicyOptimizer:
                 current_section = [element]
                 
                 # Penalize skipping header levels (e.g., h1 -> h3)
-                if current_level > 1 and current_level - 1 > current_level:
+                if previous_level is not None and current_level > previous_level + 1:
                     reward -= 1.0
+                previous_level = current_level
             else:
                 current_section.append(element)
                 

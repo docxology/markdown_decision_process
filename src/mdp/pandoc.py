@@ -64,10 +64,13 @@ def get_pandoc_version() -> str:
         raise RuntimeError(f"Failed to get Pandoc version: {e}")
 
 
-def get_supported_formats() -> Dict[str, List[str]]:
+def get_supported_formats(pandoc_path: Optional[str] = None) -> Dict[str, List[str]]:
     """
     Get the input and output formats supported by the installed Pandoc.
     
+    Args:
+        pandoc_path: Optional Pandoc executable to query instead of PATH.
+
     Returns:
         Dictionary with 'input' and 'output' keys mapping to lists of supported formats
         
@@ -75,7 +78,8 @@ def get_supported_formats() -> Dict[str, List[str]]:
         PandocNotFoundError: If Pandoc is not installed
     """
     try:
-        pandoc_path = check_pandoc_installed()
+        if pandoc_path is None:
+            pandoc_path = check_pandoc_installed()
         
         # Get input formats
         input_result = subprocess.run(  # nosec B603  # Caller-requested local Pandoc argv; no shell.
@@ -108,7 +112,8 @@ def convert_document(
     output_path: Union[str, Path],
     from_format: Optional[str] = None,
     to_format: Optional[str] = None,
-    extra_args: Optional[List[str]] = None
+    extra_args: Optional[List[str]] = None,
+    pandoc_path: Optional[str] = None
 ) -> bool:
     """
     Convert a document from one format to another using Pandoc.
@@ -119,6 +124,7 @@ def convert_document(
         from_format: Input format (if None, inferred from file extension)
         to_format: Output format (if None, inferred from file extension)
         extra_args: Additional arguments to pass to Pandoc
+        pandoc_path: Optional Pandoc executable to use instead of PATH
         
     Returns:
         True if conversion was successful, False otherwise
@@ -127,7 +133,8 @@ def convert_document(
         PandocNotFoundError: If Pandoc is not installed
     """
     try:
-        pandoc_path = check_pandoc_installed()
+        if pandoc_path is None:
+            pandoc_path = check_pandoc_installed()
         
         # Ensure paths are Path objects
         input_path = Path(input_path)
@@ -197,7 +204,8 @@ def convert_with_transformations(
     post_transformations: Optional[List[Transformation]] = None,
     from_format: Optional[str] = None,
     to_format: Optional[str] = None,
-    pandoc_args: Optional[List[str]] = None
+    pandoc_args: Optional[List[str]] = None,
+    pandoc_path: Optional[str] = None
 ) -> bool:
     """
     Convert a document with transformations applied before and/or after Pandoc conversion.
@@ -210,6 +218,7 @@ def convert_with_transformations(
         from_format: Input format (if None, inferred from file extension)
         to_format: Output format (if None, inferred from file extension)
         pandoc_args: Additional arguments to pass to Pandoc
+        pandoc_path: Optional Pandoc executable to use instead of PATH
         
     Returns:
         True if the entire process was successful, False otherwise
@@ -255,7 +264,8 @@ def convert_with_transformations(
                     output_path=pandoc_output,
                     from_format=from_format,
                     to_format=resolved_to_format,
-                    extra_args=pandoc_args
+                    extra_args=pandoc_args,
+                    pandoc_path=pandoc_path
                 )
 
                 if not conversion_success:
@@ -273,7 +283,8 @@ def convert_with_transformations(
                     output_path=pandoc_output,
                     from_format=from_format,
                     to_format=resolved_to_format or "markdown",
-                    extra_args=pandoc_args
+                    extra_args=pandoc_args,
+                    pandoc_path=pandoc_path
                 )
                 
                 if not conversion_success:
@@ -472,7 +483,7 @@ class PandocConverter:
         Raises:
             PandocNotFoundError: If Pandoc is not found (and not overridden).
         """
-        self.pandoc_path: Optional[str]
+        self.pandoc_path: Optional[str] = None
         try:
             if pandoc_path_override:
                 # Basic check for the overridden path
@@ -483,14 +494,12 @@ class PandocConverter:
                 # This will raise PandocNotFoundError if pandoc is not found
                 self.pandoc_path = check_pandoc_installed()
 
-            # get_supported_formats uses check_pandoc_installed() internally, which is fine.
-            self.supported_formats = get_supported_formats()
+            self.supported_formats = get_supported_formats(self.pandoc_path)
         except (PandocNotFoundError, FileNotFoundError, RuntimeError) as e:
             # PandocNotFoundError could happen if check_pandoc_installed fails
             # FileNotFoundError if pandoc executable is not found
             # RuntimeError if subprocess calls fail in get_supported_formats
             print(f"Warning: Pandoc not available or could not retrieve supported formats: {e}. Proceeding with empty formats.")
-            self.pandoc_path = None
             self.supported_formats = {"input": [], "output": []}
 
     def is_pandoc_available(self) -> bool:
@@ -554,7 +563,8 @@ class PandocConverter:
                 post_transformations=transformations,
                 from_format=from_format,
                 to_format=to_format,
-                pandoc_args=extra_args
+                pandoc_args=extra_args,
+                pandoc_path=self.pandoc_path
             )
         else:
             return convert_document(
@@ -562,7 +572,8 @@ class PandocConverter:
                 output_path=output_path,
                 from_format=from_format,
                 to_format=to_format,
-                extra_args=extra_args
+                extra_args=extra_args,
+                pandoc_path=self.pandoc_path
             )
     
     def batch_convert(

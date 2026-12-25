@@ -145,29 +145,29 @@ def metrics_dict():
         "doc1": {
             "readability": {
                 "flesch_reading_ease": 65.0,
-                "flesch_kincaid_grade": 8.5,
+                "overall_readability": 0.72,
             },
             "information_density": {
                 "lexical_diversity": 0.75,
-                "entropy": 4.2,
+                "overall_density": 0.58,
             },
             "structural_balance": {
-                "heading_distribution": 0.8,
-                "content_variety": 0.6,
+                "hierarchy_score": 1.0,
+                "section_balance": 0.8,
             }
         },
         "doc2": {
             "readability": {
                 "flesch_reading_ease": 75.0,
-                "flesch_kincaid_grade": 7.2,
+                "overall_readability": 0.82,
             },
             "information_density": {
                 "lexical_diversity": 0.65,
-                "entropy": 3.8,
+                "overall_density": 0.48,
             },
             "structural_balance": {
-                "heading_distribution": 0.7,
-                "content_variety": 0.5,
+                "hierarchy_score": 0.5,
+                "section_balance": 0.7,
             }
         }
     }
@@ -180,6 +180,15 @@ class TestVisualization:
         fig = plot_document_metrics(metrics_dict)
         assert isinstance(fig, plt.Figure)
         assert len(fig.axes) == 3
+        plt.close(fig)
+
+    def test_plot_document_metrics_accepts_quality_analysis(self, sample_document):
+        """DocumentQuality output must populate the exported metric bars."""
+        metrics = DocumentQuality().analyze_document(sample_document)
+
+        fig = plot_document_metrics({"doc": metrics})
+
+        assert all(any(patch.get_height() != 0 for patch in ax.patches) for ax in fig.axes)
         plt.close(fig)
     
     def test_plot_transitions(self, sample_markchain):
