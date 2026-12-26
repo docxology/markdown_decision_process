@@ -1,4 +1,5 @@
 paper:
+  version: "0.3.0"
   title: "Markdown Decision Process"
   subtitle: "A Framework for Probabilistic Document Analysis and Optimization"
   description: "Corrected source draft with a prospective evaluation and a reproducible structural fixture."
@@ -28,3 +29,22 @@ render:
     docx: false
     epub: false
     slides: false
+files:
+  - 00_abstract.md
+  - 01_introduction.md
+  - 02_background.md
+  - 02_methods.md
+  - 03_methodology.md
+  - 03_results.md
+  - 04_core_components.md
+  - 04_discussion.md
+  - 05_implementation.md
+  - 06_evaluation.md
+  - 07_results.md
+  - 08_discussion.md
+  - 09_conclusion.md
+  - 10_future_work.md
+  - 11_code.md
+  - 12_references.md
+  - 99_references.md
+  - EVALUATION_EVIDENCE.md
