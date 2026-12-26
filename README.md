@@ -7,3 +7,8 @@ Markdown Decision Process is a Python prototype for parsing and transforming Mar
 - [Historical publication](https://doi.org/10.5281/zenodo.17244387) and [archived outputs](paper/outputs/) identify the earlier edition.
 
 See [LICENSE](LICENSE) for terms and [CONTRIBUTING](docs/CONTRIBUTING.md) for development practices.
+
+## Repository standard
+
+- Citation: see [CITATION.cff](CITATION.cff).
+- Tests: run the repository test suite (`python -m pytest -q`).
