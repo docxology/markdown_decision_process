@@ -4,7 +4,7 @@ This directory contains the modular sections of an academic paper describing the
 
 ## Evaluation evidence status
 
-The corrected active source withdraws unsupported numerical tables, participant-study results and model/statistical comparisons. Section 06 is a prospective evaluation protocol; Section 07 reports the implementation/evidence boundary. Historical GPT-2 identity remains unresolved. See [Evaluation evidence review](EVALUATION_EVIDENCE.md). Previously generated files in `outputs/` are historical artifacts and do not contain this correction; assemble the modular sources into a new review-output directory without replacing those originals. The evidence review is required and included in the assembled Markdown and LaTeX-compatible Markdown.
+The corrected active source withdraws unsupported numerical tables, participant-study results and model/statistical comparisons. Section 06 is a prospective evaluation protocol; Section 07 reports the implementation/evidence boundary. Historical GPT-2 identity remains unresolved. See [Evaluation evidence review](../manuscript/EVALUATION_EVIDENCE.md). Previously generated files in `outputs/` are historical artifacts and do not contain this correction; assemble the modular sources into a new review-output directory without replacing those originals. The evidence review is required and included in the assembled Markdown and LaTeX-compatible Markdown.
 
 ## Overview
 
@@ -148,4 +148,4 @@ For questions about the paper or framework:
 
 ---
 
-*This paper describes a software prototype and prospective research. Future empirical claims require the source-bound evidence and review listed in EVALUATION_EVIDENCE.md.*
+*This paper describes a software prototype and prospective research. Future empirical claims require the source-bound evidence and review listed in `docs/manuscript/EVALUATION_EVIDENCE.md`.*
