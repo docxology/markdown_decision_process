@@ -1,0 +1,11 @@
+{
+  "fig:heading-fixture": {
+    "label": "fig:heading-fixture",
+    "filename": "heading_fixture.png",
+    "caption": "Six classified Markdown lines linked in input order.",
+    "generated_by": "docs/manuscript/fixture_figure.py",
+    "metadata": {
+      "alt_text": "A left-to-right chain of six nodes: heading, heading, paragraph, heading, heading, paragraph."
+    }
+  }
+}

@@ -33,7 +33,7 @@ def main() -> None:
         ax=axis,
     )
     axis.set_axis_off()
-    path = Path("output/figures/heading_fixture.png")
+    path = Path("docs/manuscript/figures/heading_fixture.png")
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=180)
     plt.close(fig)

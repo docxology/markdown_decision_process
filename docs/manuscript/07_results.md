@@ -10,4 +10,4 @@ The prior numerical tables and affirmative interpretations have been removed fro
 
 The repository’s heading fixture follows a single sequence of six nonempty lines. The parser identifies their types and records five directed edges between consecutive lines. This small example checks the graph representation used by the implementation. Edges here indicate observed order in one file. They carry no estimate of generalization or document quality.
 
-![Six classified Markdown lines linked in input order.](../../output/figures/heading_fixture.png){#fig:heading-fixture}
+![Six classified Markdown lines linked in input order.](figures/heading_fixture.png){#fig:heading-fixture}
