@@ -20,10 +20,10 @@ for the readability corpus and pytest commands.
 
 ## Local Markdown assembly
 
-Generate the heading figure first. The assembler checks the evidence review
-and assembles the local draft. With the figure present, it copies the PNG beside
-the assembled Markdown and writes a relative image link. If the figure has yet
-to be generated, assembly can succeed while omitting that image.
+The heading figure is tracked at `docs/manuscript/figures/heading_fixture.png`;
+rerun the command above after changing the fixture. The assembler checks the
+evidence review and assembles the local draft, copying the tracked PNG beside
+the assembled Markdown and writing a relative image link.
 
 ```bash
 uv run --locked --no-sync python docs/manuscript/assemble_paper.py --validate-only

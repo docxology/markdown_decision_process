@@ -358,7 +358,7 @@ class PaperAssembler:
                     continue  # Skip existing main headers
                 cleaned_lines.append(line)
 
-            figure_ref = "../../output/figures/heading_fixture.png"
+            figure_ref = "figures/heading_fixture.png"
             figure_path = (section_path.parent / figure_ref).resolve()
             for line in cleaned_lines:
                 if figure_ref in line:
