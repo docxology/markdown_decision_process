@@ -18,11 +18,11 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Any, Tuple
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
-    MarkdownDocument,
+    Document,
     PolicyOptimizer,
     DocumentQuality,
     StateSpace,
@@ -85,6 +85,13 @@ def create_optimization_pipeline() -> TransformationPipeline:
     return pipeline
 
 
+def _document_metrics(quality: DocumentQuality, document: Document) -> Dict[str, Any]:
+    """Pair normalized quality scores with counts from the original document."""
+    metrics = quality.analyze_document(document)
+    metrics["statistics"] = document.get_statistics()
+    return metrics
+
+
 def optimize_document(input_path: str, output_path: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """
     Apply a comprehensive optimization process to a markdown document.
@@ -107,11 +114,11 @@ def optimize_document(input_path: str, output_path: str) -> Tuple[Dict[str, Any]
     )
     
     # Load the original document
-    original_doc = MarkdownDocument(file_path=input_path)
+    original_doc = Document(file_path=input_path)
     
     # Analyze original document
     print("\nAnalyzing original document...")
-    original_metrics = quality.analyze_document(original_doc)
+    original_metrics = _document_metrics(quality, original_doc)
     
     # First stage: Apply basic transformations pipeline
     print("\nStage 1: Applying basic transformations...")
@@ -123,21 +130,22 @@ def optimize_document(input_path: str, output_path: str) -> Tuple[Dict[str, Any]
     
     # Second stage: Apply policy optimization
     print("\nStage 2: Applying policy optimization...")
-    optimizer = PolicyOptimizer(
-        reward_weights={
-            "readability": 0.6,
-            "information_density": 0.2,
-            "structural_balance": 0.2
-        },
-        custom_rewards={
-            "paragraph_length": lambda doc: _calculate_paragraph_length_reward(doc),
-            "heading_distribution": lambda doc: _calculate_heading_distribution_reward(doc),
-            "list_to_paragraph_ratio": lambda doc: _calculate_list_ratio_reward(doc)
-        },
-        learning_rate=0.15,
-        max_iterations=50
+    optimizer = PolicyOptimizer(learning_rate=0.15, max_iterations=50)
+
+    def layout_reward(elements: List[Dict[str, Any]]) -> float:
+        """Adapt the optimizer's element sequence to the document rewards."""
+        document = Document(content="\n".join(item["content"] for item in elements))
+        return (
+            _calculate_paragraph_length_reward(document)
+            + _calculate_heading_distribution_reward(document)
+            + _calculate_list_ratio_reward(document)
+        ) / 3
+
+    optimizer.custom_rewards["layout"] = layout_reward
+    optimizer.reward_weights.update(
+        readability=0.6, information_density=0.2, structure_clarity=0.2, layout=0.2
     )
-    
+
     # Apply the policy optimizer to the intermediate document
     optimized_content = optimizer.transform(str(intermediate_path))
     
@@ -146,11 +154,11 @@ def optimize_document(input_path: str, output_path: str) -> Tuple[Dict[str, Any]
         f.write(optimized_content)
     
     # Load the optimized document for analysis
-    optimized_doc = MarkdownDocument(content=optimized_content)
+    optimized_doc = Document(content=optimized_content)
     
     # Analyze optimized document
     print("\nAnalyzing optimized document...")
-    optimized_metrics = quality.analyze_document(optimized_doc)
+    optimized_metrics = _document_metrics(quality, optimized_doc)
     
     # Clean up intermediate file
     intermediate_path.unlink(missing_ok=True)
@@ -158,7 +166,7 @@ def optimize_document(input_path: str, output_path: str) -> Tuple[Dict[str, Any]
     return original_metrics, optimized_metrics
 
 
-def _calculate_paragraph_length_reward(doc: MarkdownDocument) -> float:
+def _calculate_paragraph_length_reward(doc: Document) -> float:
     """
     Calculate a reward based on paragraph length distribution.
     Favors paragraphs between 3-6 lines long.
@@ -183,7 +191,7 @@ def _calculate_paragraph_length_reward(doc: MarkdownDocument) -> float:
     return min(max(reward, 0.0), 1.0)  # Ensure reward is between 0 and 1
 
 
-def _calculate_heading_distribution_reward(doc: MarkdownDocument) -> float:
+def _calculate_heading_distribution_reward(doc: Document) -> float:
     """
     Calculate a reward based on heading level distribution.
     Rewards more for proper hierarchical structure.
@@ -221,7 +229,7 @@ def _calculate_heading_distribution_reward(doc: MarkdownDocument) -> float:
     return min(max(reward, 0.0), 1.0)  # Ensure reward is between 0 and 1
 
 
-def _calculate_list_ratio_reward(doc: MarkdownDocument) -> float:
+def _calculate_list_ratio_reward(doc: Document) -> float:
     """
     Calculate a reward based on the ratio of list items to paragraphs.
     Rewards documents with a balanced mix of lists and paragraphs.
@@ -273,13 +281,12 @@ def visualize_optimization_results(
     
     # 1. Comparison of key metrics
     metrics_to_plot = [
-        ("readability", "flesch_reading_ease", "Flesch Reading Ease"),
-        ("readability", "flesch_kincaid_grade", "Flesch-Kincaid Grade"),
-        ("information_density", "entropy", "Information Entropy"),
-        ("structural_balance", "heading_balance", "Heading Balance"),
-        ("overall_score", None, "Overall Score")
+        ("readability", "overall_readability", "Readability"),
+        ("information_density", "overall_density", "Information Density"),
+        ("structural_balance", "overall_balance", "Structural Balance"),
+        ("overall_score", None, "Overall Score"),
     ]
-    
+
     # Setup the figure
     plt.figure(figsize=(12, 6))
     
@@ -289,11 +296,11 @@ def visualize_optimization_results(
     
     for category, name, label in metrics_to_plot:
         if name:
-            original_value = original_metrics.get(category, {}).get(name, 0)
-            optimized_value = optimized_metrics.get(category, {}).get(name, 0)
+            original_value = original_metrics[category][name]
+            optimized_value = optimized_metrics[category][name]
         else:
-            original_value = original_metrics.get(category, 0)
-            optimized_value = optimized_metrics.get(category, 0)
+            original_value = original_metrics[category]
+            optimized_value = optimized_metrics[category]
             
         metrics_values.append((original_value, optimized_value))
         labels.append(label)
@@ -313,31 +320,18 @@ def visualize_optimization_results(
     
     # Save the figure
     plt.savefig(output_dir / "quality_metrics_comparison.png", dpi=300)
+    plt.close()
     print(f"Saved metrics comparison to {output_dir / 'quality_metrics_comparison.png'}")
     
     # 2. Document structure comparison
     plt.figure(figsize=(12, 5))
     
     # Plot document structure elements
-    structure_elements = ["paragraphs", "headings", "lists", "code_blocks", "tables"]
-    element_labels = ["Paragraphs", "Headings", "Lists", "Code Blocks", "Tables"]
-    
-    original_counts = [
-        len(original_metrics.get("structure", {}).get("paragraphs", [])),
-        len(original_metrics.get("structure", {}).get("headings", [])),
-        len(original_metrics.get("structure", {}).get("lists", [])),
-        len(original_metrics.get("structure", {}).get("code_blocks", [])),
-        len(original_metrics.get("structure", {}).get("tables", []))
-    ]
-    
-    optimized_counts = [
-        len(optimized_metrics.get("structure", {}).get("paragraphs", [])),
-        len(optimized_metrics.get("structure", {}).get("headings", [])),
-        len(optimized_metrics.get("structure", {}).get("lists", [])),
-        len(optimized_metrics.get("structure", {}).get("code_blocks", [])),
-        len(optimized_metrics.get("structure", {}).get("tables", []))
-    ]
-    
+    elements = ["paragraph_count", "heading_count", "list_count", "code_block_count"]
+    element_labels = ["Paragraphs", "Headings", "Lists", "Code Blocks"]
+    original_counts = [original_metrics["statistics"][key] for key in elements]
+    optimized_counts = [optimized_metrics["statistics"][key] for key in elements]
+
     x = np.arange(len(element_labels))
     width = 0.35
     
@@ -352,6 +346,7 @@ def visualize_optimization_results(
     
     # Save the figure
     plt.savefig(output_dir / "structure_comparison.png", dpi=300)
+    plt.close()
     print(f"Saved structure comparison to {output_dir / 'structure_comparison.png'}")
 
 

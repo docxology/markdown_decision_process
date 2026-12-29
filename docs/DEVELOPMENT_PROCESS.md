@@ -166,24 +166,19 @@ mutations/training sessions/observations rather than accumulated histories.
 Synthetic Markdown inputs are checked for actual heading and paragraph shape.
 Other benchmarks retain automatic calibration. Prior timings with literal
 backslash-newline input or growing shared state measure different workloads and
-are non-comparable. Current CI diagnostics do not establish a performance
+are non-comparable. Local benchmark diagnostics do not establish a performance
 improvement or reconstruct an earlier experiment. The real metadata tests require an actual local Pandoc;
 `extract_metadata` reads its JSON AST and does not require PyYAML.
 
-The test workflow stages that exact dictionary with
-[prepare_test_data.py](../.github/scripts/prepare_test_data.py), checks size and
-SHA-256 before extraction, and keeps it under `runner.temp`. Its `--archive PATH`
-option validates a retained local copy without network access. Ordinary test
-runs use `--benchmark-disable`; the separate benchmark step retains calibration.
-Linux/Python 3.11 installs the official Ubuntu 24.04 Pandoc package and its
-[LaTeX engine](https://packages.ubuntu.com/noble/texlive-latex-base),
+GitHub Actions is disabled. Use the [local checks](verification.md) and
+[prepare_test_data.py](../.github/scripts/prepare_test_data.py) to validate
+the dictionary size and SHA-256 before extraction. The `--archive PATH`
+option accepts a retained copy offline. For real metadata and PDF export
+coverage, install Pandoc and `pdflatex`. The inactive Ubuntu 24.04 workflow
+lists its [LaTeX engine](https://packages.ubuntu.com/noble/texlive-latex-base),
 [recommended packages](https://packages.ubuntu.com/noble/texlive-latex-recommended),
 [fonts](https://packages.ubuntu.com/noble/texlive-fonts-recommended) and
-[Latin Modern support](https://packages.ubuntu.com/noble/lmodern) at the workflow
-versions. It probes both Pandoc and `pdflatex`, then requires real metadata and
-PDF export integration tests. Other matrix entries retain optional native-tool
-behavior. Pushes to `codex/**` run the same path-filtered
-workflow before an ordinary promotion of the tested commit to `main`.
+[Latin Modern support](https://packages.ubuntu.com/noble/lmodern).
 
 Security scanning keeps all Bandit checks enabled. Narrow inline annotations
 identify document-model pseudo-random sampling (B311), explicit caller-requested

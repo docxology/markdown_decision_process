@@ -60,7 +60,7 @@ dev = [
 package-dir = {"" = "src"}
 
 [tool.bandit]
-# The CI security job runs: bandit -r src -c pyproject.toml
+# Local scan with Bandit installed: bandit -r src -c pyproject.toml
 exclude_dirs = ["tests", "examples", "docs", "paper"]
 
 [tool.pytest.ini_options]

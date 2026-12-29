@@ -50,7 +50,7 @@ We follow standard Python best practices:
 
 1. Update documentation for any changes to interfaces
 2. Add or update tests as appropriate
-3. Ensure all CI checks pass
+3. Run the [local checks](verification.md) and report results and skips for the tested commit
 4. Request a review from a maintainer
 5. Incorporate feedback from reviews
 6. Once approved, a maintainer will merge your PR

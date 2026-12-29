@@ -13,7 +13,7 @@ import os
 import pkgutil
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Type, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Type, Union
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +38,8 @@ class PluginManager:
         self.transformations: Dict[str, Any] = {}  # Dictionary of registered transformations
         self.reward_functions: Dict[str, Callable] = {}  # Dictionary of registered reward functions
         
+        self._settings: Optional[Dict[str, Any]] = None
+
         # Set default plugin directory if not provided
         if plugin_dir is None:
             # Look for plugins in the user's home directory and in the package directory
@@ -58,21 +60,33 @@ class PluginManager:
         """
         Discover and load all available plugins.
         """
-        # Discover plugins from the plugin directories
-        discovered_plugins = self.discover_plugins()
-        
-        # Register discovered plugins
-        for name, plugin in discovered_plugins.items():
+        settings = self._plugin_settings(refresh=True)
+        for name, plugin in self.discover_plugins().items():
             self.register_plugin(name, plugin)
-        
-        # Initialize plugins
+
         self.initialize_plugins()
-        
-        # Configure plugins
-        self.configure_plugins()
-        
-        logger.info(f"Loaded {len(discovered_plugins)} plugins")
-    
+        self._configure_plugins(settings)
+        logger.info("Loaded %d plugins", len(self.plugins))
+
+    def _plugin_settings(self, *, refresh: bool = False) -> Dict[str, Any]:
+        """Use one settings snapshot for discovery, registration and startup."""
+        if self._settings is not None and not refresh:
+            return self._settings
+
+        # Explicit registration and discovery may read existing configuration
+        # but should never create a settings directory just to check enablement.
+        settings: Dict[str, Any] = {}
+        if refresh or os.path.isfile(self.config_path):
+            settings = self.load_configuration().get("plugins", {})
+        self._settings = settings
+        for name in list(self.plugins):
+            if not settings.get(name, {}).get("enabled", True):
+                self.unregister_plugin(name)
+        return settings
+
+    def _is_enabled(self, name: str) -> bool:
+        return bool(self._plugin_settings().get(name, {}).get("enabled", True))
+
     def discover_plugins(self) -> Dict[str, Any]:
         """
         Discover plugins in the plugin directories.
@@ -93,7 +107,7 @@ class PluginManager:
             
             # Look for Python modules in the plugin directory
             for _, name, is_pkg in pkgutil.iter_modules([plugin_dir]):
-                if not is_pkg:
+                if not is_pkg or not self._is_enabled(name):
                     continue
                 
                 try:
@@ -132,7 +146,9 @@ class PluginManager:
             name: Name of the plugin.
             plugin: Plugin instance.
         """
-        # Register the plugin
+        if not self._is_enabled(name):
+            return
+
         self.plugins[name] = plugin
         
         # Register the plugin's transformations
@@ -263,7 +279,7 @@ class PluginManager:
         # Check if the configuration file exists
         if not os.path.exists(self.config_path):
             # Create the directory if it doesn't exist
-            os.makedirs(os.path.dirname(self.config_path), exist_ok=True)
+            Path(self.config_path).parent.mkdir(parents=True, exist_ok=True)
             
             # Create a default configuration file
             with open(self.config_path, "w") as f:
@@ -287,23 +303,12 @@ class PluginManager:
         """
         Configure all registered plugins based on the configuration file.
         """
-        # Load the configuration
-        config = self.load_configuration()
-        
-        # Configure each plugin
+        self._configure_plugins(self._plugin_settings(refresh=True))
+
+    def _configure_plugins(self, plugin_settings: Dict[str, Any]) -> None:
         for name, plugin in self.plugins.items():
             if hasattr(plugin, "configure"):
-                # Get plugin-specific configuration
-                plugin_config = config.get("plugins", {}).get(name, {})
-                
-                # Check if the plugin is enabled
-                if not plugin_config.get("enabled", True):
-                    logger.info(f"Plugin {name} is disabled, skipping configuration")
-                    continue
-                
-                # Get plugin settings
-                settings = plugin_config.get("settings", {})
-                
+                settings = plugin_settings.get(name, {}).get("settings", {})
                 try:
                     # Configure the plugin
                     plugin.configure(settings)

@@ -335,6 +335,17 @@ class StateSpace:
                 for target, count in targets.items():
                     self.graph.add_edge(source, target, count=count)
     
+        # Both writers use one counter across all state types. Legacy graphs
+        # can also contain custom IDs and gaps in the original numbering.
+        self.state_metadata.clear()
+        self.state_counter = 0
+        for state_id in self.graph:
+            if not isinstance(state_id, str):
+                continue
+            suffix = re.search(r"_([0-9]+)\Z", state_id)
+            if suffix:
+                self.state_counter = max(self.state_counter, int(suffix[1]) + 1)
+
     def calculate_pagerank(self) -> Dict[str, float]:
         """Calculate PageRank for states."""
         if not self.graph.nodes():

@@ -19,12 +19,12 @@ import random
 from pathlib import Path
 from typing import Dict, List, Any, Tuple
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
     MarkChain,
-    MarkdownDocument,
+    Document,
     StateSpace,
     DocumentQuality
 )
@@ -152,7 +152,7 @@ def generate_specialized_content(models: Dict[str, MarkChain], output_dir: Path)
         
         # Generate content
         length = 50 if doc_type == "blog_post" else 75  # Research and technical docs longer
-        generated = model.sample(length=length, seed_text=seed_text)
+        generated = model.sample(length=length, start_state=seed_text)
         
         # Save generated content
         output_path = output_dir / f"generated_{doc_type}.md"
@@ -380,6 +380,17 @@ def visualize_transition_patterns(
         print(f"  Saved heatmap to {output_path}")
 
 
+def _order_scores(output_dir: Path, orders: List[int]) -> Dict[int, float]:
+    """Measure overall quality of each generated sample."""
+    quality = DocumentQuality()
+    return {
+        order: quality.analyze_document(
+            Document(file_path=output_dir / f"order_{order}_sample.md")
+        )["overall_score"]
+        for order in orders
+    }
+
+
 def experiment_with_order(docs_dir: Path, output_dir: Path) -> None:
     """
     Experiment with different orders of Markov chains to demonstrate
@@ -417,7 +428,7 @@ def experiment_with_order(docs_dir: Path, output_dir: Path) -> None:
     
     for order, model in models.items():
         print(f"Generating content with order-{order} model...")
-        generated = model.sample(length=40, seed_text=seed_text)
+        generated = model.sample(length=40, start_state=seed_text)
         
         # Save generated content
         output_path = output_dir / f"order_{order}_sample.md"
@@ -426,39 +437,25 @@ def experiment_with_order(docs_dir: Path, output_dir: Path) -> None:
         
         print(f"  Saved to {output_path}")
     
-    # Calculate coherence metrics for each generated sample
-    print("\nAnalyzing coherence of generated content...")
-    
-    quality = DocumentQuality()
-    coherence_metrics = {}
-    
-    for order in orders:
-        file_path = output_dir / f"order_{order}_sample.md"
-        doc = MarkdownDocument(file_path=str(file_path))
-        
-        metrics = quality.analyze_document(doc)
-        coherence = metrics.get("coherence", 0.0)
-        coherence_metrics[order] = coherence
-        
-        print(f"  Order {order} coherence: {coherence:.3f}")
-    
-    # Visualize coherence comparison
+    quality_scores = _order_scores(output_dir, orders)
+    for order, score in quality_scores.items():
+        print(f"  Order {order} overall quality {score:.3f}")
+
     plt.figure(figsize=(10, 6))
-    
-    orders_list = list(coherence_metrics.keys())
-    values = list(coherence_metrics.values())
-    
+    orders_list = list(quality_scores)
+    values = list(quality_scores.values())
     plt.bar(orders_list, values)
     plt.xlabel('Markov Chain Order')
-    plt.ylabel('Coherence Score')
-    plt.title('Content Coherence by Markov Chain Order')
+    plt.ylabel('Overall Quality Score')
+    plt.title('Document Quality by Markov Chain Order')
     plt.xticks(orders_list)
     plt.ylim(0, 1.0)
     
     # Save the figure
     output_path = output_dir / "order_comparison.png"
     plt.savefig(output_path, dpi=300)
-    print(f"Saved coherence comparison to {output_path}")
+    plt.close()
+    print(f"Saved quality comparison to {output_path}")
 
 
 def main():

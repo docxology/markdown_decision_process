@@ -15,10 +15,9 @@ import numpy as np
 from datetime import datetime
 
 # Add the src directory to the path so we can import the package
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp.belief_updater import BeliefUpdater
-from mdp.markdown_document import MarkdownDocument
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -70,7 +69,8 @@ def analyze_document_semantics(doc_path, output_dir):
         updater.update_belief("explanation", 0.6)
     
     # Analyze the document
-    analysis = updater.analyze_document_file(doc_path)
+    analysis = updater.analyze_document_file(str(doc_path))
+    analysis["document_path"] = str(doc_path)
     
     # Print the analysis
     updater.print_analysis(analysis)
@@ -83,9 +83,18 @@ def analyze_document_semantics(doc_path, output_dir):
     
     return analysis
 
+def _section_beliefs(analysis: dict) -> tuple[list[str], np.ndarray]:
+    """Arrange each section's class probabilities in a heatmap column."""
+    classes = list(analysis["overall_belief"])
+    data = np.array(
+        [[section["belief"][name] for section in analysis["sections"]] for name in classes]
+    )
+    return classes, data
+
+
 def generate_semantic_heatmap(analysis, output_path):
     """
-    Generate a heatmap visualization of semantic beliefs across document elements.
+    Generate a heatmap visualization of semantic beliefs across document sections.
     
     Args:
         analysis: Analysis results from BeliefUpdater
@@ -93,27 +102,17 @@ def generate_semantic_heatmap(analysis, output_path):
     """
     logging.info(f"Generating semantic heatmap: {output_path}")
     
-    # Extract element-level semantics
-    elements = analysis.get("elements", [])
-    if not elements:
-        logging.warning("No elements found in analysis, skipping heatmap generation")
+    semantic_classes, data = _section_beliefs(analysis)
+    if not data.size:
+        logging.warning("No sections found in analysis, skipping heatmap generation")
         return
-    
-    # Prepare data for heatmap
-    semantic_classes = list(elements[0].get("semantics", {}).keys())
-    num_elements = len(elements)
-    data = np.zeros((len(semantic_classes), num_elements))
-    
-    # Fill data matrix
-    for i, element in enumerate(elements):
-        for j, cls in enumerate(semantic_classes):
-            data[j, i] = element.get("semantics", {}).get(cls, 0)
-    
+
     # Create the heatmap
     plt.figure(figsize=(12, 8))
     plt.imshow(data, cmap="viridis", aspect="auto")
     plt.colorbar(label="Belief Strength")
-    plt.xlabel("Document Elements")
+    plt.xlabel("Document Sections")
+    plt.xticks(range(data.shape[1]), range(1, data.shape[1] + 1))
     plt.ylabel("Semantic Classes")
     plt.title(f"Semantic Analysis Heatmap: {analysis.get('document_path', 'Unknown')}")
     
@@ -167,7 +166,7 @@ def compare_document_semantics(doc_paths, output_dir):
     # Extract overall semantic beliefs for each document
     semantic_comparison = {}
     for doc_name, analysis in analyses.items():
-        semantic_comparison[doc_name] = analysis.get("overall_semantics", {})
+        semantic_comparison[doc_name] = analysis["overall_belief"]
     
     # Create comparison visualization
     generate_semantic_comparison(semantic_comparison, output_dir / "semantic_comparison.png")

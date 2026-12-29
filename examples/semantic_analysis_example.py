@@ -18,12 +18,12 @@ import numpy as np
 from pathlib import Path
 from typing import Dict, List, Any
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
     BeliefUpdater,
-    MarkdownDocument,
+    Document,
     StateSpace,
     MarkChain,
     DocumentQuality
@@ -75,7 +75,7 @@ def analyze_document_type(file_path: str) -> Dict[str, Any]:
     analysis = belief_updater.analyze_document_file(file_path)
     
     # Get document content for additional analysis
-    doc = MarkdownDocument(file_path=file_path)
+    doc = Document(file_path=file_path)
     content = doc.get_content()
     structure = doc.get_structure()
     
@@ -257,7 +257,7 @@ def generate_semantic_aware_content(analyses: List[Dict[str, Any]]) -> None:
         seed_text = f"# Generated {doc_type.replace('_', ' ').title()}\n\n"
         
         # Generate content
-        generated = chain.sample(length=20, seed_text=seed_text)
+        generated = chain.sample(length=20, start_state=seed_text)
         
         # Save generated content
         output_path = output_dir / f"{doc_name}_generated.md"

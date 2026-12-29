@@ -14,24 +14,19 @@ import json
 from datetime import datetime
 
 # Add the src directory to the path so we can import the package
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp.policy_optimizer import PolicyOptimizer
 from mdp.transformations import (
     HeadingLevelTransformation,
     ListFormatTransformation,
-    CodeBlockFormatTransformation,
     LinkFormatTransformation,
     TableFormatTransformation,
-    EmphasisStyleTransformation,
+    TextStyleTransformation,
+    TransformationPipeline,
 )
-from mdp.markdown_document import MarkdownDocument
-from mdp.metrics import (
-    ReadabilityMetric,
-    StructureMetric,
-    ConsistencyMetric,
-    InformationDensityMetric,
-)
+from mdp.document import Document
+from mdp.quality import DocumentQuality
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
@@ -62,31 +57,17 @@ def create_optimization_policy():
     Returns:
         PolicyOptimizer: Configured optimizer with various transformations
     """
-    # Create metrics
-    metrics = [
-        ReadabilityMetric(weight=0.3),
-        StructureMetric(weight=0.3),
-        ConsistencyMetric(weight=0.2),
-        InformationDensityMetric(weight=0.2)
-    ]
-    
     # Create transformations
     transformations = [
         HeadingLevelTransformation(min_level=1, increment=0),
         ListFormatTransformation(target_type="unordered", bullet_style="-"),
-        CodeBlockFormatTransformation(),
         LinkFormatTransformation(),
         TableFormatTransformation(alignment="default"),
-        EmphasisStyleTransformation(bold_style="**", italic_style="*")
+        TextStyleTransformation(bold_style="**", italic_style="*"),
     ]
-    
-    # Create optimizer
-    optimizer = PolicyOptimizer(
-        metrics=metrics,
-        transformations=transformations
-    )
-    
-    return optimizer
+    pipeline = TransformationPipeline(transformations)
+    return PolicyOptimizer(transformation_pipeline=pipeline)
+
 
 def optimize_document(doc_path, optimizer, output_dir):
     """
@@ -102,33 +83,21 @@ def optimize_document(doc_path, optimizer, output_dir):
     """
     logging.info(f"Optimizing document: {doc_path}")
     
-    # Read the document
-    doc = MarkdownDocument(doc_path)
-    original_content = doc.content
-    
-    # Analyze and score the original document
-    original_analysis = optimizer.evaluate_markdown(original_content)
+    quality = DocumentQuality()
+    original_analysis = quality.analyze_document(Document(file_path=doc_path))
     original_score = original_analysis["overall_score"]
-    
-    logging.info(f"Original document score: {original_score:.2f}")
-    
-    # Optimize the document
-    optimized_content = optimizer.optimize_markdown(original_content)
-    
-    # Score the optimized document
-    optimized_analysis = optimizer.evaluate_markdown(optimized_content)
-    optimized_score = optimized_analysis["overall_score"]
-    
-    logging.info(f"Optimized document score: {optimized_score:.2f}")
-    
-    # Save the optimized document
+
+    # The optimizer returns Markdown. Apply the formatting policy to that result.
+    optimized = Document(content=optimizer.transform(str(doc_path)))
     output_path = output_dir / f"{doc_path.stem}_optimized.md"
-    with open(output_path, "w") as f:
-        f.write(optimized_content)
-    
+    optimizer.transformation_pipeline.apply(optimized, output_path)
+    optimized_analysis = quality.analyze_document(Document(file_path=output_path))
+    optimized_score = optimized_analysis["overall_score"]
+    logging.info("Score: %.2f -> %.2f", original_score, optimized_score)
+
     # Save the analyses
     analysis_path = output_dir / f"{doc_path.stem}_analysis.json"
-    with open(analysis_path, "w") as f:
+    with open(analysis_path, "w", encoding="utf-8") as f:
         analysis = {
             "original": original_analysis,
             "optimized": optimized_analysis,
@@ -228,7 +197,6 @@ The following transformations were applied to all documents:
 
 - Consistent heading structure
 - Unified list formatting with bullet style: "-"
-- Standardized code block formatting
 - Normalized link formatting
 - Consistent table formatting
 - Uniform emphasis styling (bold: "**", italic: "*")

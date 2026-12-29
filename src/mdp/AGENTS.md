@@ -184,10 +184,9 @@ Document → StateSpace → MarkChain
 
 **Purpose**: Visualize document structure, transitions, and optimization.
 
-**Key Classes**:
-- `DocumentVisualizer`: Main visualization class
-- `StateSpacePlotter`: Graph visualization
-- `TransitionPlotter`: Transition matrix plots
+**Key functions**:
+- `plot_document_structure` and `plot_document_metrics` for document analysis
+- `plot_transitions` and `plot_filtered_state_space` for trained MarkChain models
 
 **AI Agent Tasks**:
 - Add interactive visualizations (Plotly, Bokeh)
@@ -225,11 +224,9 @@ Document → StateSpace → MarkChain
 
 **Purpose**: Implement reward functions for document quality.
 
-**Key Classes**:
-- `RewardFunction`: Abstract reward
-- `ReadabilityReward`: Readability metrics
-- `StructureReward`: Structure quality
-- `SemanticReward`: Semantic coherence
+**Key class**:
+- `DocumentQuality` measures readability, information density and structural balance.
+  Plugin reward callables are registered separately through `BasePlugin`.
 
 **AI Agent Tasks**:
 - Add learned reward functions

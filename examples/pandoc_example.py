@@ -8,11 +8,11 @@ import sys
 import argparse
 from pathlib import Path
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
-    MarkdownDocument,
+    Document,
     HeadingLevelTransformation,
     ListFormatTransformation,
     CodeBlockFormatTransformation,
@@ -278,8 +278,8 @@ def conversion_with_transformations(sample_dir, output_dir):
         print(f"✅ Successfully converted with transformations: {transformed_md_output}")
         
         # Show diff summary
-        original_doc = MarkdownDocument(sample_path)
-        transformed_doc = MarkdownDocument(transformed_md_output)
+        original_doc = Document(sample_path)
+        transformed_doc = Document(transformed_md_output)
         
         print("\nTransformation summary:")
         print(f"  - Original headings: {len(original_doc.get_headings())}")

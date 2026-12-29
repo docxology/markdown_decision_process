@@ -15,53 +15,50 @@ The `FormattingPlugin` demonstrates how to create a plugin that provides formatt
 
 ### Usage
 
+Run this example from the repository root after the [development setup](../../tests/README.md#setup).
+The formatting plugin accepts Markdown strings and returns a string or a numeric score.
+
 ```python
-from mdp.core import MarkdownProcessor
-from formatting_plugin import FormattingPlugin
+from examples.plugins.formatting_plugin import FormattingPlugin
+from mdp.plugin_manager import PluginManager
 
-# Create a processor and register the plugin
-processor = MarkdownProcessor()
+manager = PluginManager()
 plugin = FormattingPlugin()
-processor.register_plugin(plugin)
+manager.register_plugin("formatting", plugin)
+if "formatting" not in manager.plugins:
+    raise RuntimeError("The formatting plugin is disabled in plugins.json")
+manager.initialize_plugins()
+try:
+    plugin.configure({"heading_style": "#", "list_style": "-", "link_style": "inline"})
+    output_md = "# Title\n\n* Item 1\n+ Item 2\n\nHere is a [link](https://example.com)."
+    for name in ("fix_headings", "fix_lists", "standardize_links"):
+        transform = manager.get_transformation(f"formatting.{name}")
+        assert transform is not None
+        output_md = transform(output_md)
 
-# Configure the plugin with preferred formatting styles
-plugin.configure({
-    "heading_style": "#",       # Use "#" for ATX style or "underline" for underline style
-    "list_style": "-",          # Use "-", "*", or "+" for list markers
-    "link_style": "inline"      # Use "inline" or "reference" for link style
-})
-
-# Process a Markdown document
-input_md = """# Title
-## Subtitle
-* Item 1
-+ Item 2
-Here is a [link](https://example.com)."""
-
-# Apply transformations
-output_md = processor.apply_transformation("fix_headings", input_md)
-output_md = processor.apply_transformation("fix_lists", output_md)
-output_md = processor.apply_transformation("standardize_links", output_md)
-
-# Calculate consistency score
-score = processor.calculate_reward("consistency_score", output_md)
-print(f"Consistency score: {score}")
+    reward = manager.get_reward_function("formatting.consistency_score")
+    assert reward is not None
+    score = reward(output_md)
+    print(output_md, score)
+finally:
+    manager.unregister_plugin("formatting")
 ```
 
 ### Creating Your Own Plugin
 
-To create your own plugin:
+Subclass `mdp.plugin_interface.BasePlugin` and register named callables in
+`__init__`, or implement `PluginInterface` and return dictionaries of callables.
+The [custom plugin example](../../AGENTS.md#plugin-development) uses the first
+approach. [FormattingPlugin](formatting_plugin.py) extends `mdp.plugins.MDPPlugin`,
+a subclass of `BasePlugin`, and supplies its own dictionaries.
 
-1. Subclass the `MDPPlugin` base class
-2. Implement the required methods:
-   - `get_metadata()`: Return plugin metadata
-   - `get_transformations()`: Return a dictionary of transformation functions
-   - `get_reward_functions()`: Return a dictionary of reward functions
-3. Add any configuration methods needed for your plugin
-4. Implement your transformation and reward functions
+The manager reads an existing configuration before it imports a discovered
+package or registers an instance. For example,
+`{"plugins": {"formatting": {"enabled": false}}}` prevents the manager from
+calling the instance above or publishing its operations. Explicit registration
+alone leaves a missing configuration file untouched.
 
-See the `FormattingPlugin` for a complete example implementation.
-
-## Other Examples
-
-- More example plugins coming soon! 
+Use `PluginManager(plugin_dir=..., config_path=...)` and `load_plugins()` for
+package discovery. Call `configure_plugins()` to reread settings and unregister
+newly disabled plugins. To enable a plugin again, reload packages with
+`load_plugins()` or register the instance again after `configure_plugins()`.

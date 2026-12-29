@@ -6,6 +6,13 @@ All notable changes to `markdown_decision_process` are documented here. The form
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep bold and italic markers independent and resume state IDs after loading JSON or graph files.
+- Skip disabled plugins during discovery and explicit registration. Remove their hooks and operations on reconfiguration.
+- Use the public document, plugin and plotting APIs in examples and contributor guides.
+- Document manual verification for tests, documentation and manuscript builds while Actions is disabled.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
