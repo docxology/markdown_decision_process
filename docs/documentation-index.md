@@ -7,7 +7,7 @@
 | [documentation-index.md](documentation-index.md) | This index |
 | [verification.md](verification.md) | Verification commands and evidence |
 | [guides/getting-started.md](guides/getting-started.md) | Setup and local checks |
-| [guides/testing.md](guides/testing.md) | Tests and CI |
+| [guides/testing.md](guides/testing.md) | Local test setup and execution |
 | [guides/manuscript-rendering.md](guides/manuscript-rendering.md) | Manuscript validation and rendering |
 | [guides/versioning-and-releases.md](guides/versioning-and-releases.md) | Versioning and releases |
 | [manuscript/README.md](manuscript/README.md) | Manuscript build instructions |

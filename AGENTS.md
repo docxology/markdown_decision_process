@@ -231,71 +231,53 @@ class BeliefUpdater:
 
 ## Plugin Development
 
-### Creating Custom Plugins
+### Creating and registering a plugin
+
+`PluginInterface` requires `get_transformations()` and `get_reward_functions()`
+to return dictionaries of named callables. `BasePlugin` provides both dictionaries.
+Register an instance and look up a callable by its qualified name.
 
 ```python
-from mdp.plugin_interface import MDPPlugin, Transformation, RewardFunction
-
-class AcademicWritingPlugin(MDPPlugin):
-    """Plugin for academic document optimization."""
-    
-    def get_transformations(self) -> List[Transformation]:
-        """Return custom transformation operations."""
-        return [
-            CitationReordering(),
-            SectionStructuring(),
-            MethodologyEnhancement()
-        ]
-    
-    def get_reward_functions(self) -> Dict[str, RewardFunction]:
-        """Return custom reward functions."""
-        return {
-            'citation_quality': CitationQualityReward(),
-            'methodology_clarity': MethodologyClarityReward(),
-            'contribution_emphasis': ContributionEmphasisReward()
-        }
-```
-
-### Plugin Registration
-
-```python
+from mdp.plugin_interface import BasePlugin
 from mdp.plugin_manager import PluginManager
 
-# Register plugin
-manager = PluginManager()
-manager.register_plugin('academic', AcademicWritingPlugin)
 
-# Use plugin transformations
-transformations = manager.get_transformations('academic')
-rewards = manager.get_reward_functions('academic')
+class AcademicWritingPlugin(BasePlugin):
+    """Prepare a draft and reward a leading title."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.register_transformation("trim", str.strip)
+        self.register_reward_function("title", lambda text: float(text.startswith("# ")))
+
+
+manager = PluginManager()
+manager.register_plugin("academic", AcademicWritingPlugin())
+trim = manager.get_transformation("academic.trim")
+title_score = manager.get_reward_function("academic.title")
+assert trim is not None and title_score is not None
+assert title_score(trim("  # Research notes\n")) == 1.0
 ```
+
+Use `get_all_transformations()` and `get_all_reward_functions()` to list the
+registered operations. See the [formatting plugin](examples/plugins/README.md)
+for configuration and lifecycle details.
 
 ## Visualization Best Practices
 
-### Creating Document Visualizations
+The plotting functions return Matplotlib figures. Pass a `Document` to
+`plot_document_structure` or a trained `MarkChain` to `plot_transitions`.
+Save figures in a writable output directory and close them when finished.
 
 ```python
-from mdp.visualization import DocumentVisualizer
+import matplotlib.pyplot as plt
+from mdp import Document
+from mdp.visualization import plot_document_structure
 
-# Visualize state space
-visualizer = DocumentVisualizer(state_space)
-visualizer.plot_state_graph(
-    node_color='state_type',
-    edge_width='weight',
-    layout='spring'
-)
-
-# Plot transition probabilities
-visualizer.plot_transition_heatmap(
-    markchain.transition_matrix,
-    title='State Transition Probabilities'
-)
-
-# Visualize optimization process
-visualizer.plot_optimization_trajectory(
-    optimization_history,
-    metrics=['value_function', 'policy_entropy']
-)
+document = Document(content="# Research notes\n\n## Methods\n\nObservations.")
+figure = plot_document_structure(document)
+figure.savefig("structure.png")
+plt.close(figure)
 ```
 
 ## Common Tasks for AI Agents
@@ -310,9 +292,9 @@ visualizer.plot_optimization_trajectory(
 
 ### Task 2: Implementing New Reward Functions
 
-1. Create reward class inheriting from `RewardFunction`
-2. Implement `compute()` method with state/action/next_state signature
-3. Add to `quality.py` or create plugin
+1. Define a numeric reward callable for the input your plugin accepts.
+2. Register it with `BasePlugin.register_reward_function`.
+3. Retrieve it by qualified name from `PluginManager`.
 4. Write tests with edge cases
 5. Document in API reference
 

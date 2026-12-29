@@ -8,11 +8,11 @@ import sys
 import argparse
 from pathlib import Path
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
-    MarkdownDocument,
+    Document,
     HeadingLevelTransformation,
     ListFormatTransformation,
     CodeBlockFormatTransformation,
@@ -46,7 +46,7 @@ More content here.
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Increase heading levels by 1
     transform = HeadingLevelTransformation(min_level=1, increment=1)
@@ -91,7 +91,7 @@ def list_transformation_example():
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Convert unordered lists to ordered
     transform = ListFormatTransformation(target_type="ordered")
@@ -135,7 +135,7 @@ function helloWorld() {
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Change Python to Python3
     transform = CodeBlockFormatTransformation(
@@ -188,8 +188,8 @@ Here's another [link to GitHub][2].
         f.write(reference_sample)
     
     # Create documents
-    inline_doc = MarkdownDocument(content=inline_sample)
-    reference_doc = MarkdownDocument(content=reference_sample)
+    inline_doc = Document(content=inline_sample)
+    reference_doc = Document(content=reference_sample)
     
     # Convert inline to reference
     transform = LinkFormatTransformation(style="reference")
@@ -226,7 +226,7 @@ def table_transformation_example():
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Apply different alignments
     left_transform = TableFormatTransformation(alignment="left")
@@ -262,7 +262,7 @@ This paragraph uses __alternate bold__ and _alternate italic_.
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Change to alternate styles
     transform = TextStyleTransformation(bold_style="__", italic_style="*")
@@ -313,7 +313,7 @@ This is a [link to example](https://example.com).
         f.write(sample)
     
     # Create document
-    doc = MarkdownDocument(content=sample)
+    doc = Document(content=sample)
     
     # Create pipeline with multiple transformations
     pipeline = TransformationPipeline([

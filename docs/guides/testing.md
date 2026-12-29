@@ -1,10 +1,13 @@
 # Testing
 
-Tests live under `tests/` and run with:
+GitHub Actions is disabled. Follow the [test setup](../../tests/README.md#setup)
+to install the development extra and prepare the CMU dictionary. From the
+repository root, run the full suite locally.
 
 ```bash
-python -m pytest -q
+uv run --locked --no-sync python -m pytest --benchmark-disable tests/
 ```
 
-CI in `.github/workflows/` invokes the test suite. Keep tests deterministic,
-offline, and based on real files or crafted temporary fixtures.
+Keep tests deterministic, offline and based on real files or crafted temporary
+fixtures. Record the tested commit, results and skips as described in
+[verification](../verification.md).

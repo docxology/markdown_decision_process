@@ -265,7 +265,7 @@ Reuse `sample_markdown` and `complex_markdown` for inline content. Use
 path. Keep fixtures specific to one module near their tests.
 
 Readability tests need a prepared CMU pronunciation dictionary. The [test
-setup](README.md#setup) uses CI's checksum-verified script and shows how to set
+setup](README.md#setup) uses the checksum-verified script and shows how to set
 `NLTK_DATA` for the test run.
 
 ## Running Tests
@@ -415,14 +415,13 @@ def test_with_logging(caplog):
 pytest tests/test_markchain.py::test_generate_and_analyze_samples -vv --tb=long --showlocals
 ```
 
-## Continuous Integration
+## Local verification
 
-The [test workflow](../.github/workflows/tests.yml) declares Python 3.11 and
-3.15 on Ubuntu 24.04, macOS and Windows. Matrix jobs prepare the reviewed
-readability data before running coverage and benchmarks. Linux on Python 3.11
-also requires native Pandoc and PDF export checks. See the [GitHub Actions
-workflow page](https://github.com/docxology/markdown_decision_process/actions/workflows/tests.yml)
-for current enablement and run results.
+GitHub Actions is disabled. Follow [verification](../docs/verification.md)
+to run the suite and report skips, including native Pandoc and PDF coverage.
+The checked-in [test workflow](../.github/workflows/tests.yml) records a
+compatibility matrix for reference. A local pass applies to the tested
+interpreter and platform only.
 
 ## Test Maintenance
 

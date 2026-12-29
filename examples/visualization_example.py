@@ -8,11 +8,11 @@ import sys
 import argparse
 from pathlib import Path
 
-# Add parent directory to path so we can import the package
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp import (
-    MarkdownDocument,
+    Document,
     MarkChain,
     PolicyOptimizer,
     plot_document_metrics,
@@ -158,9 +158,9 @@ def document_structure_visualization(sample_dir):
     
     # Load sample documents
     docs = {
-        "Technical Doc": MarkdownDocument(sample_dir / "technical_doc.md"),
-        "Blog Post": MarkdownDocument(sample_dir / "blog_post.md"),
-        "Research Paper": MarkdownDocument(sample_dir / "research_paper.md")
+        "Technical Doc": Document(sample_dir / "technical_doc.md"),
+        "Blog Post": Document(sample_dir / "blog_post.md"),
+        "Research Paper": Document(sample_dir / "research_paper.md")
     }
     
     # Create output directory
@@ -195,7 +195,7 @@ def document_metrics_visualization(sample_dir):
     metrics = {}
     for doc_name, doc_path in docs.items():
         print(f"\nCalculating metrics for {doc_name}...")
-        doc = MarkdownDocument(doc_path)
+        doc = Document(doc_path)
         metrics[doc_name] = quality.analyze_document(doc)
     
     # Create output directory

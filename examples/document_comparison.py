@@ -14,14 +14,12 @@ import json
 import numpy as np
 import matplotlib.pyplot as plt
 from datetime import datetime
-import pandas as pd  # Add pandas import for heat map generation
 
 # Add the src directory to the path so we can import the package
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp.state_space import StateSpace
 from mdp.belief_updater import BeliefUpdater
-from mdp.document import MarkdownDocument
 from mdp.visualization import plot_transitions
 
 # Configure logging
@@ -160,6 +158,8 @@ def generate_heat_map(data, output_path, x_key, y_key, value_key, title="Heat Ma
         logging.warning("No data provided for heat map visualization")
         return
     
+    import pandas as pd  # Available in the development extra.
+
     # Convert data to DataFrame for easier pivoting
     df = pd.DataFrame(data)
     

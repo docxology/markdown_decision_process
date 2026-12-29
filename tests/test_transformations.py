@@ -358,8 +358,43 @@ class TestTextStyleTransformation:
         content = result_doc.get_content()
         
         # Check text styles were transformed correctly
-        # The actual implementation transforms **bold** to _*bold*_
-        assert "paragraph with _*bold*_ and *italic* text" in content
+        assert "paragraph with __bold__ and *italic* text" in content
+
+    @pytest.mark.parametrize("bold", ["**", "__"])
+    @pytest.mark.parametrize("italic", ["*", "_"])
+    def test_style_spans_are_independent_and_idempotent(self, tmp_path, bold, italic):
+        """Both source styles normalize without consuming adjacent spans."""
+        source = "* __one__ and **two** with _three_ and *four*."
+        expected = (
+            f"* {bold}one{bold} and {bold}two{bold} "
+            f"with {italic}three{italic} and {italic}four{italic}."
+        )
+        transform = TextStyleTransformation(bold_style=bold, italic_style=italic)
+        target = tmp_path / "styles.md"
+        for content in (source, expected):
+            transform.apply(Document(content=content), target)
+            assert target.read_text(encoding="utf-8") == expected
+
+    @pytest.mark.parametrize(
+        "source, bold, italic, expected",
+        [
+            ("**word**s and pre*fix*", "__", "_", "**word**s and pre*fix*"),
+            ("__a *b* c__", "**", "_", "**a _b_ c**"),
+            ("**a _b_ c**", "__", "*", "__a *b* c__"),
+            ("_a **b** c_", "__", "*", "*a __b__ c*"),
+        ],
+    )
+    def test_nested_and_intraword_emphasis(
+        self, tmp_path, source, bold, italic, expected
+    ):
+        """Nested styles settle in one pass and intraword emphasis survives."""
+        transform = TextStyleTransformation(bold_style=bold, italic_style=italic)
+        target = tmp_path / "nested.md"
+        transform.apply(Document(content=source), target)
+        assert target.read_text(encoding="utf-8") == expected
+        transform.apply(Document(target), target)
+        assert target.read_text(encoding="utf-8") == expected
+
 
 class TestTransformationPipeline:
     """Tests for the TransformationPipeline class."""

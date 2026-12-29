@@ -15,11 +15,11 @@ import sys
 import matplotlib.pyplot as plt
 from pathlib import Path
 
-# Add the project root to the Python path
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+# Allow direct execution from a source checkout.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from mdp.export import VisualizationExporter
-from mdp.document import MarkdownDocument
+from mdp.document import Document
 from mdp.state_space import StateSpace
 from mdp.quality import DocumentQuality
 from mdp.markdown_agent import MarkdownAgent
@@ -109,7 +109,7 @@ Markdown is an excellent format for documentation.
     exporter = VisualizationExporter(output_dir=output_dir)
     
     # Load the document
-    document = MarkdownDocument(file_path=sample_doc_path)
+    document = Document(file_path=sample_doc_path)
     
     # Display basic information about the document
     print(f"\nAnalyzing document: {sample_doc_path}")

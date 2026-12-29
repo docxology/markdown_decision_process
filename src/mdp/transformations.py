@@ -422,6 +422,28 @@ class TextStyleTransformation(Transformation):
     Transformation that changes text styling formats (bold/italic) in markdown.
     """
     
+    # Match complete delimiter runs in the original line. A list bullet or
+    # one half of a bold delimiter must never open an italic span.
+    _emphasis = re.compile(
+        r"(?<![\\*])(?P<stars>\*{1,2})(?!\s)[^*]+(?<![\s\\])(?P=stars)(?!\*)"
+        r"|(?<![\w\\])(?P<under>_{1,2})(?!\s)[^_]+(?<![\s\\])(?P=under)(?!\w)"
+    )
+
+    def _restyle(self, match: re.Match[str]) -> str:
+        width = len(match["stars"] or match["under"])
+        marker = self.bold_style if width == 2 else self.italic_style
+        # Underscores cannot express intraword emphasis. Keep the original
+        # stars if either boundary would be adjacent to a word character.
+        if marker.startswith("_") and match["stars"]:
+            before = match.string[max(0, match.start() - 1) : match.start()]
+            after = match.string[match.end() : match.end() + 1]
+            if re.search(r"\w", before + after):
+                marker = match["stars"]
+        # Only the opposite delimiter can occur in the original body.
+        # Never feed newly written delimiters back into the substitution.
+        body = self._emphasis.sub(self._restyle, match[0][width:-width])
+        return marker + body + marker
+
     def __init__(self, bold_style: str = "**", italic_style: str = "_"):
         """
         Initialize a TextStyleTransformation.
@@ -454,19 +476,7 @@ class TextStyleTransformation(Transformation):
                 transformed_lines.append(line)
                 continue
 
-            # Transform bold text
-            if self.bold_style == "**":
-                line = re.sub(r'__([^_]+)__', r'**\1**', line)
-            else:
-                line = re.sub(r'\*\*([^*]+)\*\*', r'__\1__', line)
-
-            # Transform italic text
-            if self.italic_style == "*":
-                line = re.sub(r'_([^_]+)_', r'*\1*', line)
-            else:
-                line = re.sub(r'\*([^*]+)\*', r'_\1_', line)
-
-            transformed_lines.append(line)
+            transformed_lines.append(self._emphasis.sub(self._restyle, line))
 
         # Create a new document with transformed content
         transformed_doc = Document(content='\n'.join(transformed_lines))

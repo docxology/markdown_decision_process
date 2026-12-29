@@ -12,14 +12,16 @@ export NLTK_DATA="$PWD/output/test-data"
 ```
 
 The [preparation script](../.github/scripts/prepare_test_data.py) verifies the
-same archive size and SHA-256 as CI. It expects a fresh destination. For an
+reviewed archive size and SHA-256. It expects a fresh destination. For an
 offline setup, pass `--archive` with the path to an acquired copy of the
 reviewed ZIP. Reuse the prepared directory by setting `NLTK_DATA` in each test
 shell.
 
 ## Run tests
 
-Use the same pytest entry point as the [test workflow](../.github/workflows/tests.yml).
+GitHub Actions is disabled. Run the first command locally for the full suite.
+The other commands cover collection, focused tests, coverage and timed benchmarks.
+See [verification](../docs/verification.md) for prerequisites and evidence to record.
 
 ```bash
 uv run --locked --no-sync python -m pytest --benchmark-disable tests/

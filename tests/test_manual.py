@@ -213,7 +213,7 @@ def test_style_change(complex_document, temp_output_path):
     content = result_doc.get_content()
     
     # Check text styles were transformed correctly
-    assert "paragraph with _*bold*_ and *italic* text" in content
+    assert "paragraph with __bold__ and *italic* text" in content
 
 # TransformationPipeline tests
 def test_apply_pipeline(basic_document, temp_output_path):

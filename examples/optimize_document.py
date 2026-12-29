@@ -13,11 +13,11 @@ import sys
 import os
 from pathlib import Path
 
-# Add the parent directory to the path if running as a script
+# Allow direct execution from a source checkout.
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).parent.parent))
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from mdp.document import MarkdownDocument
+from mdp.document import Document
 from mdp.policy_optimizer import PolicyOptimizer
 from mdp.markchain import MarkChain
 from mdp.visualization import plot_document_metrics, plot_transitions
@@ -37,21 +37,18 @@ def main():
         print(f"Creating sample document at {sample_path}")
         create_sample_document(sample_path)
     
-    document = MarkdownDocument(sample_path)
+    document = Document(sample_path)
     print(f"Loaded document: {sample_path}")
     print(f"Document stats: {len(document.get_content())} characters, "
           f"{len(document.get_paragraphs())} paragraphs, "
           f"{len(document.get_headings())} headings")
     
     # Create a policy optimizer
-    optimizer = PolicyOptimizer(
-        reward_weights={
-            "readability": 0.5,
-            "information_density": 0.3,
-            "structural_balance": 0.2
-        }
+    optimizer = PolicyOptimizer()
+    optimizer.reward_weights.update(
+        readability=0.5, information_density=0.3, structure_clarity=0.2
     )
-    
+
     # Create quality analyzer for metrics
     quality = DocumentQuality(
         readability_weight=0.5,
@@ -67,7 +64,7 @@ def main():
     # Optimize document
     print("\nOptimizing document...")
     optimized_doc = optimizer.transform(sample_path)
-    optimized_doc_obj = MarkdownDocument(content=optimized_doc)
+    optimized_doc_obj = Document(content=optimized_doc)
     
     # Analyze optimized document
     print("\nAnalyzing optimized document...")
