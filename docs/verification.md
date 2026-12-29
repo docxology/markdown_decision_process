@@ -41,7 +41,7 @@ and inspect `docs/_build/html/index.html`. For timed benchmarks, use the
 | Tests | Local pytest run above, including manuscript figure-link checks |
 | Manuscript sources | 18 files listed in `docs/manuscript/config.yaml` exist, are non-empty, contain no unresolved placeholders, and resolve their relative image links to tracked source figures (`tests/test_manuscript_figure_links.py`) |
 | Archive and documentation links | `tests/test_archive_doc_links.py` checks archived guide links; `scripts/render_manuscript.py` renders and verifies the manuscript manifest |
-| Versioning | version `0.3.0` is consistent across metadata files |
+| Versioning | development version `2026.12.29` is consistent across metadata files |
 
 ## Expected results
 

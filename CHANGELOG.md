@@ -2,7 +2,7 @@
 
 All notable changes to `markdown_decision_process` are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+[Calendar Versioning](https://calver.org/).
 
 ## [Unreleased]
 
@@ -12,6 +12,12 @@ All notable changes to `markdown_decision_process` are documented here. The form
 - Skip disabled plugins during discovery and explicit registration. Remove their hooks and operations on reconfiguration.
 - Use the public document, plugin and plotting APIs in examples and contributor guides.
 - Document manual verification for tests, documentation and manuscript builds while Actions is disabled.
+
+## [2026.12.29] (planned)
+
+### Changed
+
+- Use calendar versions for development. Keep existing release identifiers.
 
 ## [0.3.0] - 2026-12-26
 

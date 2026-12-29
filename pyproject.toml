@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "markdown-decision-process"
-version = "0.3.0"
+version = "2026.12.29"
 description = "A framework reimagining Markdown documents as Markov Decision Processes"
 readme = "README.md"
 authors = [

@@ -1,4 +1,5 @@
 from pathlib import Path
+import tomllib
 import sys
 from datetime import datetime
 
@@ -10,8 +11,9 @@ project = 'Markdown Decision Process'
 copyright = f'{datetime.now().year}, MDP Contributors'
 author = 'MDP Contributors'
 
-# The full version, including alpha/beta/rc tags
-release = '0.3.0'
+# Read the package version without importing optional runtime dependencies.
+with (Path(__file__).resolve().parents[1] / "pyproject.toml").open("rb") as manifest:
+    release = tomllib.load(manifest)["project"]["version"]
 
 # Add any Sphinx extension module names here
 extensions = [

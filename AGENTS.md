@@ -474,10 +474,11 @@ steps](docs/manuscript-build.md#pdf-and-html) for the PDF and HTML checks.
 
 ## Version History
 
-(No CHANGELOG exists in-tree; the dates below are UNVERIFIED. The only
-version-controlled truth is `version` in `pyproject.toml`.)
+Read the current development version from `pyproject.toml` and the dated
+release entries from [the changelog](CHANGELOG.md). Preserve historical
+version labels when adding a new calendar version.
 
-- **v0.3.0** (current, per pyproject.toml): Enhanced visualization and
+- **v0.3.0**: Enhanced visualization and
   multi-objective optimization
 - **v0.2.0** (unverified): Added POMDP belief updating and plugin system
 - **v0.1.0** (unverified): Initial release with core MDP functionality
