@@ -3,7 +3,7 @@
   "@type": "SoftwareSourceCode",
   "name": "markdown_decision_process",
   "description": "Markdown Decision Process is a Python prototype for parsing and transforming Markdown, learning Markov transitions, and exploring document structure through graph, reward, and belief-update interfaces.",
-  "version": "0.3.0",
+  "version": "2026.12.29",
   "license": "https://spdx.org/licenses/Apache-2.0",
   "codeRepository": "https://github.com/docxology/markdown_decision_process",
   "author": [

@@ -6,7 +6,7 @@ Markdown documents through the lens of decision theory and probabilistic modelin
 from importlib import import_module as _import_module
 from typing import TYPE_CHECKING as _TYPE_CHECKING
 
-__version__ = "0.3.0"
+__version__ = "2026.12.29"
 
 from .markchain import MarkChain
 from .policy_optimizer import PolicyOptimizer
