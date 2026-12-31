@@ -9,6 +9,66 @@ from typing import List, Dict, Optional, Union, Any
 from ._headings import iter_atx_headings, iter_fenced_lines
 
 
+_LIST_START = re.compile(r"([-*+]|[0-9]{1,9}[.)])( +|$)")
+_ATX_START = re.compile(r"#{1,6}(?: |$)")
+_SETEXT = re.compile(r"(?:=+|-+) *")
+_THEMATIC_BREAK = re.compile(r"(?:\* *){3,}|(?:_ *){3,}|(?:- *){3,}")
+
+
+def _paragraph_spans(content: str) -> List[tuple[int, int]]:
+    """Locate prose in source coordinates, retaining original line endings."""
+    spans: List[tuple[int, int]] = []
+    offset = 0
+    list_indent = None
+    lazy_continuation = False
+    # Only CR, LF and CRLF delimit Markdown lines. The fence reader expects LF.
+    normalized = re.sub(r"\r\n?", "\n", content)
+    for _, line, fenced in iter_fenced_lines(normalized):
+        start = offset
+        end = start + len(line)
+        offset = end + (2 if content.startswith("\r\n", end) else 1)
+        expanded = line.expandtabs(4)
+        text = expanded.lstrip(" ")
+        indent = len(expanded) - len(text)
+        if not text or fenced:
+            # A blank ends lazy continuation, but indented prose still belongs
+            # to the item. Keep the outer threshold through nested items.
+            lazy_continuation = False
+            continue
+        if list_indent is not None and indent >= list_indent:
+            lazy_continuation = True
+            continue
+        if indent >= 4 or _ATX_START.match(text) or text.startswith(">"):
+            list_indent = None
+            continue
+
+        adjacent = bool(
+            spans
+            and start - spans[-1][1] <= 2
+            and content[spans[-1][1]:start] in ("\n", "\r", "\r\n")
+        )
+        if adjacent and _SETEXT.fullmatch(text):
+            # An underline promotes the preceding prose block to a heading.
+            spans.pop()
+            continue
+        if _THEMATIC_BREAK.fullmatch(text):
+            list_indent = None
+            continue
+        if marker := _LIST_START.match(text):
+            gap = len(marker[2])
+            list_indent = indent + len(marker[1]) + (gap if 1 <= gap <= 4 else 1)
+            lazy_continuation = True
+            continue
+        if list_indent is not None and lazy_continuation:
+            continue
+        list_indent = None
+        if adjacent:
+            spans[-1] = (spans[-1][0], end)
+        else:
+            spans.append((start, end))
+    return spans
+
+
 class Document:
     """Class for parsing and manipulating Markdown documents."""
     
@@ -104,35 +164,14 @@ class Document:
             f.write(self._content)
     
     def get_paragraphs(self) -> List[str]:
-        """
-        Get all paragraphs from the document.
-        
-        Returns:
-            List of paragraphs
-        """
+        """Return prose in editing order, excluding headings, lists and fences."""
         if self._parsed_paragraphs is None:
-            # Define pattern for paragraphs (text blocks not starting with #, -, *, 1-9., or ```)
-            # Using a simpler approach that avoids look-behind assertions with variable width
-            paragraphs = []
-            unfenced_content = self._get_unfenced_content()
-            # Split content into blocks separated by blank lines
-            blocks = re.split(r'\n\s*\n', unfenced_content)
-            
-            for block in blocks:
-                block = block.strip()
-                if block and not (
-                    block.startswith('#') or 
-                    block.startswith('-') or 
-                    block.startswith('*') or 
-                    block.startswith('```') or
-                    re.match(r'^\d+\.', block)
-                ):
-                    paragraphs.append(block)
-                
-            self._parsed_paragraphs = paragraphs
-        
+            self._parsed_paragraphs = [
+                self._content[start:end].strip(" \t")
+                for start, end in _paragraph_spans(self._content)
+            ]
         return self._parsed_paragraphs
-    
+
     def get_headings(self) -> List[Dict[str, Any]]:
         """
         Get ATX headings outside fenced code blocks from the document.

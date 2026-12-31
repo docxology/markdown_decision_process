@@ -28,7 +28,7 @@ doc = Document(content="# Title\n\nContent")
 - `get_lists() -> List[Dict]`: Extract lists with items
 - `get_code_blocks() -> List[Dict]`: Extract code blocks with language
 - `get_statistics() -> Dict`: Get document statistics
-- `get_structure() -> List[Dict]`: Get hierarchical structure
+- `get_structure() -> List[Dict]`: Get the nested heading tree
 - `search(query: str, element_types: List[str]) -> List[Dict]`: Search content
 - `evaluate_metrics() -> Dict[str, float]`: Calculate quality metrics
 - `add_element(content: str, element_type: str) -> None`: Add element to document
@@ -165,6 +165,11 @@ print(f"Type: {semantic} ({prob:.2f})")
 ---
 
 ### Transformations (`mdp.transformations`)
+
+Use the [paragraph indices and source offsets](api/document.md) for prose edits.
+
+- `split_paragraph(document, paragraph_index, split_point) -> Document` splits one paragraph.
+- `merge_paragraphs(document, para1_index, para2_index) -> Document` joins adjacent prose.
 
 **Classes:**
 

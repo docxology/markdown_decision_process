@@ -134,46 +134,20 @@ class TestDocumentTransformations(SnapshotTest):
     """Snapshot tests for document transformations."""
     
     def test_split_paragraph(self):
-        """Test splitting a paragraph."""
-        # Find a paragraph to split
-        paragraphs = [elem for elem in self.doc.get_structure() if elem.get('type') == 'paragraph']
-        if paragraphs:
-            # Split the first paragraph in the middle
-            first_para = paragraphs[0]
-            split_point = len(first_para.get('content', '')) // 2
-            transformed_doc = split_paragraph(self.doc, 0, split_point)
-            self.assertEqualToSnapshot(transformed_doc, "split_paragraph")
-        # Get the first paragraph
-        # structure = self.doc.get_structure()
-        # first_para_index = next(i for i, el in enumerate(structure) if not el.startswith('#') and len(el) > 20)
-        # 
-        # # Split the paragraph
-        # split_point = len(structure[first_para_index]) // 2
-        # transformed_doc = split_paragraph(self.doc, first_para_index, split_point)
-        # 
-        # # Compare with snapshot
-        # self.assertEqualToSnapshot(transformed_doc, "split_paragraph")
-    
+        """Split the first prose paragraph after the sample heading."""
+        first = self.doc.get_paragraphs()[0]
+        self.assertTrue(first.startswith("This is a paragraph"))
+        split = split_paragraph(self.doc, 0, len("This is"))
+        self.assertEqual(
+            split.get_content(),
+            self.doc.get_content().replace("This is a", "This is\n\na", 1),
+        )
+
     def test_merge_paragraphs(self):
-        """Test merging paragraphs."""
-        # Find two adjacent paragraphs to merge
-        paragraphs = [elem for elem in self.doc.get_structure() if elem.get('type') == 'paragraph']
-        if len(paragraphs) >= 2:
-            transformed_doc = merge_paragraphs(self.doc, 0, 1)
-            self.assertEqualToSnapshot(transformed_doc, "merge_paragraphs")
-        # First split a paragraph to ensure we have something to merge
-        # structure = self.doc.get_structure()
-        # first_para_index = next(i for i, el in enumerate(structure) if not el.startswith('#') and len(el) > 20)
-        # 
-        # split_point = len(structure[first_para_index]) // 2
-        # split_doc = split_paragraph(self.doc, first_para_index, split_point) # This would also fail
-        # 
-        # # Now merge the paragraphs
-        # merged_doc = merge_paragraphs(split_doc, first_para_index)
-        # 
-        # # Compare with snapshot
-        # self.assertEqualToSnapshot(merged_doc, "merge_paragraphs")
-    
+        """A section heading separates the first two sample paragraphs."""
+        self.assertGreaterEqual(len(self.doc.get_paragraphs()), 2)
+        self.assertIs(merge_paragraphs(self.doc, 0, 1), self.doc)
+
     def test_normalize_headings(self):
         """Test normalizing heading levels."""
         transformed_doc = normalize_headings(self.doc)
@@ -204,7 +178,6 @@ class TestDocumentTransformations(SnapshotTest):
     def test_transformation_sequence(self):
         """Test applying a sequence of transformations."""
         # Define a transformation sequence with instantiated objects
-        # The functions like normalize_headings, split_paragraph etc. are not found.
         # We need to use actual Transformation classes.
         # For the purpose of this test, let's use transformations that exist.
         
@@ -232,32 +205,19 @@ class TestDocumentTransformations(SnapshotTest):
             temp_output_path.unlink()
 
     def test_snapshot_consistency_after_split(self):
-        """Test snapshot consistency after splitting a paragraph."""
-        # Split a paragraph
-        paragraphs = [elem for elem in self.doc.get_structure() if elem.get('type') == 'paragraph']
-        if paragraphs:
-            doc = split_paragraph(self.doc, 0, len(paragraphs[0].get('content', '')) // 2)
-            self.snapshot_manager.take_snapshot(doc, "after_split")
-        # retrieved_doc = self.snapshot_manager.get_snapshot("after_split")
-        # self.assertEqual(doc.content, retrieved_doc.content)
-        pass # Skipping test
+        """The source snapshot and heading tree survive a paragraph split."""
+        original = self.doc.get_content()
+        pieces = split_paragraph(self.doc, 0, len("This is a"))
+        self.assertEqual(len(pieces.get_paragraphs()), len(self.doc.get_paragraphs()) + 1)
+        self.assertEqual(pieces.get_structure(), self.doc.get_structure())
+        self.assertEqual(self.doc.get_content(), original)
 
     def test_snapshot_consistency_after_multiple_transforms(self):
-        """Test snapshot consistency after multiple transformations."""
-        # Apply multiple transformations and check consistency
-        paragraphs = [elem for elem in self.doc.get_structure() if elem.get('type') == 'paragraph']
-        if len(paragraphs) >= 2:
-            # Split first, then merge back
-            doc1 = split_paragraph(self.doc, 0, len(paragraphs[0].get('content', '')) // 2)
-            doc2 = merge_paragraphs(doc1, 0, 1)
-            self.snapshot_manager.take_snapshot(doc2, "after_multiple_transforms")
-        # doc1 = split_paragraph(self.doc, paragraph_index=0, split_point=1) # split_paragraph not found
-        # self.snapshot_manager.take_snapshot(doc1, "after_split_1")
-        # doc2 = merge_paragraphs(doc1, paragraph1_index=0, paragraph2_index=1) # merge_paragraphs not found
-        # self.snapshot_manager.take_snapshot(doc2, "after_merge_1")
-        # retrieved_doc = self.snapshot_manager.get_snapshot("after_merge_1")
-        # self.assertEqual(doc2.content, retrieved_doc.content)
-        # pass # Skipping test # Original placeholder removed
+        """Compare every byte after splitting and rejoining a real fixture."""
+        pieces = split_paragraph(self.doc, 0, len("This is a"))
+        self.assertIsNot(pieces, self.doc)
+        joined = merge_paragraphs(pieces, 0, 1)
+        self.assertEqual(joined.get_content(), self.doc.get_content())
 
     def test_complex_transformation_snapshot(self):
         # Initial document

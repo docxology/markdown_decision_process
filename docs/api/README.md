@@ -6,7 +6,19 @@
 - [PolicyOptimizer](policy_optimizer.md) for graph policies and structural edits.
 - [MarkdownAgent](markdown_agent.md) for document analysis, generation, and editing.
 
-See the [source API reference](../reference/README.md) for signatures from the current code and the [documentation backlog](../TODO.md) for outstanding guide corrections.
+## Editing paragraphs
+
+Use `Document.get_paragraphs()` to choose a zero-based paragraph index.
+`get_structure()` returns the heading tree. A split point counts characters
+in the source paragraph, including its indentation. To undo a split at a
+single space, pass the two resulting indices to `merge_paragraphs`. A
+heading, list or code block between paragraphs prevents a merge.
+
+See the [worked example](document.md) for `split_paragraph` and
+`merge_paragraphs`. Check the [Document reference](../reference/document.rst)
+and [transformation signatures](../reference/transformations.rst) for the
+current API. The [local build guide](../PUBLISHING.md) explains how to
+verify the generated reference.
 
 ```{toctree}
 :hidden:

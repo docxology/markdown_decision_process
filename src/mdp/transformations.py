@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Optional, Union, Dict, Any, Callable
 
 from ._headings import iter_atx_headings, iter_fenced_lines
-from .document import Document
+from .document import Document, _paragraph_spans
 
 
 class Transformation(ABC):
@@ -549,99 +549,45 @@ class TransformationPipeline(Transformation):
 # Utility functions for standalone transformations
 
 def split_paragraph(document: Document, paragraph_index: int, split_point: int) -> Document:
-    """
-    Split a paragraph at a specific point.
+    """Split a prose paragraph by its zero-based index in get_paragraphs().
 
-    Args:
-        document: The document to modify
-        paragraph_index: Index of the paragraph to split
-        split_point: Character position to split at
-
-    Returns:
-        New document with the paragraph split
+    Count characters in the source paragraph, including leading indentation.
+    Trim spaces, tabs and line endings only at the split. A single separating
+    space is reversible by merging. Refuse splits creating Markdown structure.
     """
     content = document.get_content()
-    lines = content.split('\n')
-
-    # Find the paragraph
-    paragraphs = []
-    current_paragraph: List[str] = []
-
-    for line in lines:
-        if line.strip() == '':
-            if current_paragraph:
-                paragraphs.append('\n'.join(current_paragraph))
-                current_paragraph = []
-        else:
-            current_paragraph.append(line)
-
-    if current_paragraph:
-        paragraphs.append('\n'.join(current_paragraph))
-
-    if paragraph_index >= len(paragraphs):
+    spans = _paragraph_spans(content)
+    if not 0 <= paragraph_index < len(spans):
         return document
-
-    # Split the paragraph
-    paragraph = paragraphs[paragraph_index]
-    if split_point >= len(paragraph):
+    start, end = spans[paragraph_index]
+    if not 0 < split_point < end - start:
         return document
-
-    before = paragraph[:split_point].rstrip()
-    after = paragraph[split_point:].lstrip()
-
-    paragraphs[paragraph_index] = before
-    paragraphs.insert(paragraph_index + 1, after)
-
-    # Reconstruct content
-    new_content = '\n\n'.join(paragraphs)
-
-    return Document(content=new_content)
+    cut = start + split_point
+    left = content[start:cut].rstrip(" \t\r\n")
+    right = content[cut:end].lstrip(" \t\r\n")
+    if any(_paragraph_spans(part) != [(0, len(part))] for part in (left, right)):
+        return document
+    newline = re.search(r"\r\n|\r|\n", content[end:] or content)
+    separator = newline.group() if newline else "\n"
+    return Document(content=content[:start] + left + separator * 2 + right + content[end:])
 
 
 def merge_paragraphs(document: Document, para1_index: int, para2_index: int) -> Document:
-    """
-    Merge two adjacent paragraphs.
+    """Join adjacent prose paragraphs in source order with one space.
 
-    Args:
-        document: The document to modify
-        para1_index: Index of the first paragraph
-        para2_index: Index of the second paragraph
-
-    Returns:
-        New document with paragraphs merged
+    Return the original document for invalid indices or intervening Markdown.
     """
     content = document.get_content()
-    lines = content.split('\n')
-
-    # Find paragraphs
-    paragraphs = []
-    current_paragraph: List[str] = []
-
-    for line in lines:
-        if line.strip() == '':
-            if current_paragraph:
-                paragraphs.append('\n'.join(current_paragraph))
-                current_paragraph = []
-        else:
-            current_paragraph.append(line)
-
-    if current_paragraph:
-        paragraphs.append('\n'.join(current_paragraph))
-
-    if para1_index >= len(paragraphs) or para2_index >= len(paragraphs) or para1_index == para2_index:
+    spans = _paragraph_spans(content)
+    first, second = sorted((para1_index, para2_index))
+    if first < 0 or second >= len(spans) or second != first + 1:
         return document
-
-    # Merge paragraphs
-    merged = paragraphs[para1_index] + '\n\n' + paragraphs[para2_index]
-    paragraphs[para1_index] = merged
-
-    # Remove the second paragraph
-    del paragraphs[para2_index]
-
-    # Reconstruct content
-    new_content = '\n\n'.join(paragraphs)
-
-    return Document(content=new_content)
+    end, start = spans[first][1], spans[second][0]
+    if content[end:start].strip(" \t\r\n"):
+        return document
+    left = content[:end].rstrip(" \t")
+    right = content[start:].lstrip(" \t")
+    return Document(content=left + " " + right)
 
 
 def normalize_headings(document: Document) -> Document:
