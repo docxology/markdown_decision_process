@@ -8,6 +8,10 @@ All notable changes to `markdown_decision_process` are documented here. The form
 
 ### Fixed
 
+- Use the prose order from `Document.get_paragraphs()` for splitting and
+  merging. Preserve headings, list blocks, fenced code and surrounding line
+  endings. Joining adjacent paragraphs inserts one space.
+
 - Keep bold and italic markers independent and resume state IDs after loading JSON or graph files.
 - Skip disabled plugins during discovery and explicit registration. Remove their hooks and operations on reconfiguration.
 - Use the public document, plugin and plotting APIs in examples and contributor guides.

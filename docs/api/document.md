@@ -9,6 +9,7 @@ class Document:
     """Core Markdown document representation with structure analysis."""
 
     def __init__(self, file_path: Optional[Union[str, Path]] = None, content: Optional[str] = None)
+    def get_paragraphs(self) -> List[str]
     def get_structure(self) -> List[Dict[str, Any]]
     def update_content(self, content: str) -> None
     def save(self, path: Union[str, Path]) -> None
@@ -41,25 +42,36 @@ doc = Document(file_path="path/to/document.md")
 
 ### `get_structure() -> List[Dict[str, Any]]`
 
-Analyze and return the hierarchical structure of the document.
+Return the heading tree. Each heading has `type` (`heading`), `level`, `text`
+and `children`. Use `get_paragraphs()` for prose.
 
-**Returns:** List of dictionaries representing document elements with keys:
-- `type`: Element type (`header`, `paragraph`, `list`, `code`, etc.)
-- `content`: Raw content of the element
-- `level`: Nesting level (for headers and lists)
-- `language`: Programming language (for code blocks)
+### `get_paragraphs() -> List[str]`
 
-**Example:**
+Paragraph edits use the same zero-based order as this list. ATX and Setext
+headings, thematic breaks, list blocks (including indented continuations)
+and code blocks do not occupy paragraph indices. The reader excludes
+explicitly marked blockquote lines beginning with `>`. Unmarked lazy
+continuations of a blockquote count as prose.
+
+Inline emphasis, hashtags and decimal numbers remain prose. Only CR, LF
+and CRLF separate source lines. The reader trims outer spaces and tabs.
+
 ```python
-doc = Document(content="# Header\n\nParagraph text.\n\n## Subheader")
-structure = doc.get_structure()
-# Returns:
-# [
-#     {'type': 'header', 'content': '# Header', 'level': 1},
-#     {'type': 'paragraph', 'content': 'Paragraph text.'},
-#     {'type': 'header', 'content': '## Subheader', 'level': 2}
-# ]
+from mdp.document import Document
+from mdp.transformations import merge_paragraphs, split_paragraph
+
+doc = Document(content="# Heading\n\nFirst text.\n\nSecond text.")
+assert doc.get_paragraphs() == ["First text.", "Second text."]
+pieces = split_paragraph(doc, 0, 5)
+assert merge_paragraphs(pieces, 0, 1).get_content() == doc.get_content()
+assert merge_paragraphs(doc, 0, 1).get_content() == "# Heading\n\nFirst text. Second text."
 ```
+
+The split point counts source characters from the start of the paragraph,
+including indentation. The split replaces boundary whitespace with a blank
+line. Merging joins adjacent paragraphs in source order with one space.
+Invalid edits and merges across headings, lists or fences return the original
+document. Surrounding text and its line endings are retained.
 
 ### `update_content(content: str) -> None`
 
@@ -124,16 +136,8 @@ from mdp import Document
 
 doc = Document(content="# Report\n\n## Section 1\n\nContent here.\n\n## Section 2\n\nMore content.")
 
-structure = doc.get_structure()
-
-# Count element types
-element_counts = {}
-for element in structure:
-    element_type = element['type']
-    element_counts[element_type] = element_counts.get(element_type, 0) + 1
-
-print(f"Headers: {element_counts.get('header', 0)}")
-print(f"Paragraphs: {element_counts.get('paragraph', 0)}")
+print(f"Headers: {len(doc.get_headings())}")
+print(f"Paragraphs: {len(doc.get_paragraphs())}")
 ```
 
 ### Content Modification
