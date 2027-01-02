@@ -8,6 +8,7 @@ All notable changes to `markdown_decision_process` are documented here. The form
 
 ### Fixed
 
+- Report malformed render manifests and missing source or output digest maps.
 - Reject stale manuscript renders when the configuration or bibliography changes.
 - Use the prose order from `Document.get_paragraphs()` for splitting and
   merging. Preserve headings, list blocks, fenced code and surrounding line
