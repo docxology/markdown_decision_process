@@ -27,7 +27,7 @@ class StateSpace:
             min_count: Minimum count for state inclusion
         """
         self.states: Dict[str, Dict[str, Any]] = {}
-        self.transitions: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self.transitions: Dict[str, Dict[str, Union[int, float]]] = defaultdict(lambda: defaultdict(int))
         self.graph = nx.DiGraph()
         self.state_counter = 0
         self.simplify_states = simplify_states
@@ -333,7 +333,7 @@ class StateSpace:
                 self.graph.add_node(state_id, **state_data)
             for source, targets in self.transitions.items():
                 for target, count in targets.items():
-                    self.graph.add_edge(source, target, count=count)
+                    self.graph.add_edge(source, target, count=count, weight=count)
     
         # Both writers use one counter across all state types. Legacy graphs
         # can also contain custom IDs and gaps in the original numbering.
@@ -390,14 +390,21 @@ class StateSpace:
     def add_transition(self, source_id: str, target_id: str, weight: float = 1.0) -> None:
         """
         Add a transition between two states.
-        
+
+        Weights accumulate in the transition map and on the graph edge. Whole
+        number totals stay integers so existing integer transitions and JSON
+        files remain compatible, while fractional weights are preserved.
+
         Args:
             source_id: Source state ID
             target_id: Target state ID
             weight: Transition weight
         """
-        self.transitions[source_id][target_id] += int(weight)
-        self.graph.add_edge(source_id, target_id, weight=weight)
+        total = self.transitions[source_id][target_id] + weight
+        if float(total).is_integer():
+            total = int(total)
+        self.transitions[source_id][target_id] = total
+        self.graph.add_edge(source_id, target_id, weight=total)
     
     def get_state(self, state_id: str) -> Optional[Dict[str, Any]]:
         """
