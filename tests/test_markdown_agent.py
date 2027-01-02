@@ -8,7 +8,7 @@ from pathlib import Path
 import shutil
 from unittest.mock import patch
 
-from mdp import MarkdownAgent, MarkChain, PolicyOptimizer, StateSpace, BeliefUpdater
+from mdp import MarkdownAgent, MarkChain, PolicyOptimizer, StateSpace, BeliefUpdater, Document
 
 SAMPLE_MARKDOWN = """# Test Document
 
@@ -204,6 +204,39 @@ def test_agent_analyze(temp_markdown_file, monkeypatch):
     # Check values from mock
     assert analysis["semantic_analysis"]["overall_semantic_class"] == "instruction"
     assert analysis["semantic_analysis"]["overall_probability"] == 0.7
+
+
+def test_agent_analyze_file_backed_document_uses_unsaved_content(tmp_path):
+    """All analyses must observe a Document's in-memory edit, not the saved file."""
+    path = tmp_path / "document.md"
+    original = "# Original\n\nOriginal text."
+    edited = "# Edited\n\nFirst paragraph.\n\n- item\n\n## Later\n\nMore text."
+    path.write_text(original, encoding="utf-8")
+
+    doc = Document(file_path=path)
+    doc.update_content(edited)
+
+    agent = MarkdownAgent()
+    agent.belief_updater.noise_factor = 0
+    analysis = agent.analyze(doc)
+
+    expected_space = StateSpace()
+    expected_space.parse_markdown(edited)
+    expected_beliefs = BeliefUpdater(noise_factor=0).analyze_document(expected_space)
+    expected_elements = agent._parse_document(edited)
+
+    # Semantic and transition analyses use the edited revision.
+    assert analysis["semantic_analysis"] == pytest.approx(expected_beliefs)
+    assert analysis["state_transitions"] == len(expected_space.transitions)
+    assert analysis["unique_states"] == len(expected_space.state_metadata)
+    assert agent.state_space.get_markdown() == expected_space.get_markdown()
+    assert "Original" not in agent.state_space.get_markdown()
+
+    # Value analysis uses the same edited revision.
+    assert len(analysis["value_analysis"]["state_values"]) == len(expected_elements)
+
+    # The unsaved edit did not touch the file on disk.
+    assert path.read_text(encoding="utf-8") == original
 
 @patch('mdp.markchain.MarkChain.sample')
 def test_agent_interact(mock_markchain_sample, monkeypatch):

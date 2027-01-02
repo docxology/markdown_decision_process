@@ -244,66 +244,23 @@ class MarkdownAgent:
             # If it's a path, load the document
             if Path(markdown_input).exists() and Path(markdown_input).is_file():
                 doc = Document(file_path=str(markdown_input))
-                doc_content_for_belief = str(markdown_input) # Path for belief updater
             else:
                 # Assume it's content string if not a valid file path
                 doc = Document(content=str(markdown_input))
-                # For belief updater, we might need to save temp content if it expects a path
-                # This part of BeliefUpdater might need refactoring to accept content directly
-                with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".md", encoding="utf-8") as tmp_f:
-                    tmp_f.write(doc.get_content())
-                    doc_content_for_belief = tmp_f.name
         elif isinstance(markdown_input, Document):
             doc = markdown_input
-            # Similar to above, BeliefUpdater might need a path
-            if doc.file_path and doc.file_path.exists():
-                doc_content_for_belief = str(doc.file_path)
-            else:
-                with tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".md", encoding="utf-8") as tmp_f:
-                    tmp_f.write(doc.get_content())
-                    doc_content_for_belief = tmp_f.name
         else:
             raise TypeError(f"Unsupported input type for analysis: {type(markdown_input)}. Expected str, Path, or Document.")
 
-        # Use BeliefUpdater to analyze semantics
-        # The belief_updater.analyze_document expects a state space, not a file
-        # Let's create a temporary state space for analysis
-        temp_ss = StateSpace()
-        if hasattr(doc, 'file_path') and doc.file_path and doc.file_path.exists():
-            temp_ss.analyze(str(doc.file_path))
-        else:
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
-                f.write(doc.get_content())
-                temp_path = f.name
-            temp_ss.analyze(temp_path)
-            os.unlink(temp_path)
-
-        semantic_analysis = self.belief_updater.analyze_document(temp_ss)
-
-        # For testing, if analyze_document_file returns something different than expected,
-        # we may need to adjust the mock or the logic here
-        if 'tmp_f' in locals() and Path(doc_content_for_belief).exists(): # Clean up temp file if created
-            try:
-                os.remove(doc_content_for_belief)
-            except OSError:
-                pass # Ignore if already deleted or other issue
-
-        # Use StateSpace to analyze structure
-        self.state_space = StateSpace()
-        # Pass the file path to StateSpace.analyze (it expects a file path)
-        if hasattr(doc, 'file_path') and doc.file_path and doc.file_path.exists():
-            self.state_space.analyze(str(doc.file_path))
-        else:
-            # For content-only documents, save to temp file
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
-                f.write(doc.get_content())
-                temp_path = f.name
-            self.state_space.analyze(temp_path)
-            os.unlink(temp_path)
-        
-        # Read the content (already available in doc object)
+        # Snapshot the supplied document content once so semantic, transition,
+        # and value analyses all see the same revision, including unsaved edits.
         content = doc.get_content()
-            
+        analysis_state = StateSpace()
+        analysis_state.parse_markdown(content)
+        self.state_space = analysis_state
+
+        semantic_analysis = self.belief_updater.analyze_document(analysis_state)
+
         elements = self._parse_document(content)
         
         # Calculate overall value based on value function

@@ -1,5 +1,6 @@
 """Tests for the StateSpace module."""
 
+import json
 import os
 import pytest
 import tempfile
@@ -187,7 +188,92 @@ class TestStateSpace:
         
         # Edge should have the specified weight
         assert state_space.graph[state1][state2]['weight'] == 1.0
-    
+
+    def test_add_transition_preserves_fractional_weight(self, state_space):
+        """Fractional weights stay in the transition map and graph."""
+        state1 = state_space.add_state({
+            'type': 'header',
+            'level': 1,
+            'content': '# Fractional Header'
+        })
+        state2 = state_space.add_state({
+            'type': 'paragraph',
+            'content': 'Target paragraph'
+        })
+
+        state_space.add_transition(state1, state2, weight=0.5)
+
+        assert state_space.get_transitions(state1) == {state2: 0.5}
+        assert state_space.transitions[state1][state2] == 0.5
+        assert state_space.graph[state1][state2]['weight'] == 0.5
+
+    def test_add_transition_accumulates_weights_with_integer_compatibility(self, state_space):
+        """Repeated transitions accumulate for graph and map; whole totals stay ints."""
+        state1 = state_space.add_state({'type': 'header', 'content': '# Accumulate'})
+        state2 = state_space.add_state({'type': 'paragraph', 'content': 'Target'})
+        state3 = state_space.add_state({'type': 'paragraph', 'content': 'Other'})
+
+        state_space.add_transition(state1, state2, weight=0.25)
+        state_space.add_transition(state1, state2, weight=0.25)
+        state_space.add_transition(state1, state3, weight=1.0)
+
+        assert state_space.get_transitions(state1) == {state2: 0.5, state3: 1}
+        assert state_space.graph[state1][state2]['weight'] == 0.5
+        assert state_space.graph[state1][state3]['weight'] == 1
+        assert isinstance(state_space.get_transitions(state1)[state3], int)
+
+    def test_fractional_transition_probabilities(self, state_space):
+        """Normalization keeps sources whose weights were fractional."""
+        state1 = state_space.add_state({'type': 'header', 'content': '# Source'})
+        state2 = state_space.add_state({'type': 'paragraph', 'content': 'First'})
+        state3 = state_space.add_state({'type': 'paragraph', 'content': 'Second'})
+
+        state_space.add_transition(state1, state2, weight=0.5)
+        state_space.add_transition(state1, state3, weight=1.5)
+
+        probabilities = state_space.calculate_transition_probabilities()
+
+        assert probabilities[state1] == pytest.approx({state2: 0.25, state3: 0.75})
+        assert state_space.graph[state1][state2]['weight'] == pytest.approx(0.25)
+        assert state_space.graph[state1][state3]['weight'] == pytest.approx(0.75)
+
+    def test_single_fractional_weight_normalizes(self, state_space):
+        """A lone fractional weight is not dropped by probability calculation."""
+        state1 = state_space.add_state({'type': 'header', 'content': '# Source'})
+        state2 = state_space.add_state({'type': 'paragraph', 'content': 'Target'})
+
+        state_space.add_transition(state1, state2, weight=0.5)
+
+        probabilities = state_space.calculate_transition_probabilities()
+
+        assert probabilities[state1] == pytest.approx({state2: 1.0})
+        assert state_space.graph[state1][state2]['weight'] == pytest.approx(1.0)
+
+    def test_fractional_weight_json_round_trip(self, state_space, tmp_path):
+        """JSON save/load preserves fractional and integer transition weights."""
+        state1 = state_space.add_state({'type': 'header', 'content': '# Source'})
+        state2 = state_space.add_state({'type': 'paragraph', 'content': 'First'})
+        state3 = state_space.add_state({'type': 'paragraph', 'content': 'Second'})
+
+        state_space.add_transition(state1, state2, weight=0.5)
+        state_space.add_transition(state1, state3, weight=1.0)
+        path = tmp_path / "fractional.json"
+        state_space.save(path)
+
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        assert saved["transitions"][state1] == {state2: 0.5, state3: 1}
+
+        restored = StateSpace()
+        restored.load(path)
+
+        assert restored.get_transitions(state1) == {state2: 0.5, state3: 1}
+        assert isinstance(restored.get_transitions(state1)[state3], int)
+        assert restored.graph[state1][state2]["weight"] == 0.5
+        assert restored.graph[state1][state3]["weight"] == 1.0
+        assert restored.calculate_transition_probabilities()[state1] == pytest.approx(
+            {state2: 0.5 / 1.5, state3: 1.0 / 1.5}
+        )
+
     def test_get_state(self, populated_state_space):
         """Test retrieving a state by ID."""
         # Get the first state ID
